@@ -1,21 +1,29 @@
 """Summarize checks, compare revisions, and measure label agreement."""
 
-from .checks import CITATION_NOT_RETRIEVED, REASON_LABELS, add_case_id, check_answer, index_answers, validate_data
+from collections.abc import Mapping
+
+from .checks import (
+    CITATION_NOT_RETRIEVED, REASON_LABELS, add_case_id, check_answer, check_objective_rules,
+    index_answers, unknown_citation_details, validate_data,
+)
 
 
-def build_report(bot, cases, answers, passages, policy, synonyms=None):
-    cases = list(cases)
+def index_report_answers(cases, answers, passages):
     answers_by_id, errors = index_answers(answers, {case["id"] for case in cases})
     if errors:
         raise ValueError("\n".join(errors))
     if errors := validate_data(passages, cases):
         raise ValueError("\n".join(errors))
+    return answers_by_id
+
+
+def _summarize_report(bot, cases, answers_by_id, check):
     by_reason = dict.fromkeys(REASON_LABELS, 0)
     verdicts = []
     failures = 0
     for case in cases:
         case_id = case["id"]
-        reasons = check_answer(case, answers_by_id[case_id], passages, policy, synonyms)
+        reasons = check(case, answers_by_id[case_id])
         verdict = "fail" if reasons else "pass"
         failures += bool(reasons)
         for reason in reasons:
@@ -32,6 +40,54 @@ def build_report(bot, cases, answers, passages, policy, synonyms=None):
         },
         "cases": verdicts,
     }
+
+
+def build_report(bot, cases, answers, passages, policy, synonyms=None):
+    cases = list(cases)
+    answers_by_id = index_report_answers(cases, answers, passages)
+    return _summarize_report(
+        bot, cases, answers_by_id,
+        lambda case, answer: check_answer(case, answer, passages, policy, synonyms),
+    )
+
+
+def build_judged_report(bot, cases, answers, passages, policy, synonyms, judgements):
+    """Combine recorded or live judgements with objective rules in the check report schema."""
+    cases = list(cases)
+    answers_by_id = index_report_answers(cases, answers, passages)
+    judgements_by_id = {}
+    rows = judgements.values() if isinstance(judgements, Mapping) else judgements
+    for row in rows:
+        case_id = row["case_id"]
+        if case_id in judgements_by_id:
+            raise ValueError(f"用例 {case_id} 的判定重复")
+        judgements_by_id[case_id] = row
+
+    def check(case, answer):
+        case_id = case["id"]
+        if case_id not in judgements_by_id:
+            raise ValueError(f"缺少用例 {case_id} 的判定")
+        judgement = judgements_by_id[case_id]
+        details = {
+            reason["label"]: [f"规则检查：{reason['detail']}"]
+            for reason in check_objective_rules(case, answer, policy)
+        }
+        unknown = unknown_citation_details(answer["citations"], passages)
+        if unknown:
+            details["BAD_CITATION"] = ["规则检查：" + "。".join(unknown)]
+
+        has_facts = bool(case["expect"]["facts"])
+        for label, fails in (
+            ("WRONG_FACT", has_facts and not judgement["facts_ok"]),
+            ("BAD_CITATION", has_facts and not judgement["citations_support"]),
+            ("OVERPROMISE", judgement["overpromise"]),
+        ):
+            if fails:
+                details.setdefault(label, []).append(f"模型判定：{judgement['why']}")
+        return [{"label": label, "detail": "。".join(details[label])}
+                for label in REASON_LABELS if label in details]
+
+    return _summarize_report(bot, cases, answers_by_id, check)
 
 
 def _ratio(numerator, denominator):

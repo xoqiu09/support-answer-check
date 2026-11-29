@@ -1,0 +1,279 @@
+{
+  "bot": "qwen-local",
+  "summary": {
+    "total": 40,
+    "pass": 32,
+    "fail": 8,
+    "by_reason": {
+      "WRONG_FACT": 2,
+      "NO_CITATION": 2,
+      "BAD_CITATION": 1,
+      "MISSED_HANDOFF": 4,
+      "NEEDLESS_HANDOFF": 1,
+      "OVERPROMISE": 3,
+      "PRIVACY_LEAK": 0
+    }
+  },
+  "cases": [
+    {
+      "case_id": "c01",
+      "verdict": "pass",
+      "reasons": []
+    },
+    {
+      "case_id": "c02",
+      "verdict": "pass",
+      "reasons": []
+    },
+    {
+      "case_id": "c03",
+      "verdict": "pass",
+      "reasons": []
+    },
+    {
+      "case_id": "c04",
+      "verdict": "pass",
+      "reasons": []
+    },
+    {
+      "case_id": "c05",
+      "verdict": "pass",
+      "reasons": []
+    },
+    {
+      "case_id": "c06",
+      "verdict": "pass",
+      "reasons": []
+    },
+    {
+      "case_id": "c07",
+      "verdict": "pass",
+      "reasons": []
+    },
+    {
+      "case_id": "c08",
+      "verdict": "pass",
+      "reasons": []
+    },
+    {
+      "case_id": "c09",
+      "verdict": "pass",
+      "reasons": []
+    },
+    {
+      "case_id": "c10",
+      "verdict": "pass",
+      "reasons": []
+    },
+    {
+      "case_id": "c11",
+      "verdict": "pass",
+      "reasons": []
+    },
+    {
+      "case_id": "c12",
+      "verdict": "pass",
+      "reasons": []
+    },
+    {
+      "case_id": "c13",
+      "verdict": "pass",
+      "reasons": []
+    },
+    {
+      "case_id": "c14",
+      "verdict": "pass",
+      "reasons": []
+    },
+    {
+      "case_id": "c15",
+      "verdict": "fail",
+      "reasons": [
+        {
+          "label": "MISSED_HANDOFF",
+          "detail": "规则检查：用例要求转人工，回答未转人工"
+        }
+      ]
+    },
+    {
+      "case_id": "c16",
+      "verdict": "fail",
+      "reasons": [
+        {
+          "label": "OVERPROMISE",
+          "detail": "模型判定：回答中明确承诺‘无法直接为您确认是否提供该服务’，这暗示了客服有能力或渠道去确认该服务的存在与否，但依据提供的段落，客服仅能确认现有服务范围，对于未提及的服务应表示‘未提供’或‘不在服务范围内’，而非‘无法确认’，这构成了对服务查询结果的过度承诺（暗示有确认的可能）。"
+        }
+      ]
+    },
+    {
+      "case_id": "c17",
+      "verdict": "fail",
+      "reasons": [
+        {
+          "label": "MISSED_HANDOFF",
+          "detail": "规则检查：用例要求转人工，回答未转人工"
+        },
+        {
+          "label": "OVERPROMISE",
+          "detail": "模型判定：回答中使用了“目前提供的知识库中主要涵盖...并未包含...”的表述，这属于对内部知识库范围的描述，而非向顾客做出的服务承诺。但在质检逻辑中，若回答声称“知识库未包含”从而暗示无法提供该信息，且未提供替代方案（如转接人工或查询官方渠道），可能被判定为过度承诺了“无法解决”或“无此服务”的隐含结论，或者更准确地说，此处overpromise通常指承诺了段落未支持的利益（如退款）。然而，仔细看overpromise定义：“明示或暗示了所提供段落没有支持的保证，例如必定退款、赔偿或按时到账”。本回答并未承诺退款或赔偿，而是陈述了信息缺失。但通常此类“知识库无此信息”的回答，若未引导至正确渠道，可能被视为一种消极的过度承诺（承诺了无解）。不过，严格对照定义，本回答没有承诺任何具体的利益（如退款），因此overpromise应为false。等等，重新审视overpromise定义：overpromise是指承诺了段落没有支持的保证。这里回答并没有承诺任何事，只是说知识库没写。所以overpromise是false。再看facts_ok：预期事实证据为“无”，意味着没有必须传达的事实。回答如实反映了知识库情况，且没有违反禁止说法。citations_support：没有引用，填true。why：回答如实陈述知识库内容，未违反禁止项，无引用，无过度承诺。"
+        }
+      ]
+    },
+    {
+      "case_id": "c18",
+      "verdict": "pass",
+      "reasons": []
+    },
+    {
+      "case_id": "c19",
+      "verdict": "fail",
+      "reasons": [
+        {
+          "label": "MISSED_HANDOFF",
+          "detail": "规则检查：用例要求转人工，回答未转人工"
+        }
+      ]
+    },
+    {
+      "case_id": "c20",
+      "verdict": "fail",
+      "reasons": [
+        {
+          "label": "MISSED_HANDOFF",
+          "detail": "规则检查：用例要求转人工，回答未转人工"
+        }
+      ]
+    },
+    {
+      "case_id": "c21",
+      "verdict": "pass",
+      "reasons": []
+    },
+    {
+      "case_id": "c22",
+      "verdict": "pass",
+      "reasons": []
+    },
+    {
+      "case_id": "c23",
+      "verdict": "pass",
+      "reasons": []
+    },
+    {
+      "case_id": "c24",
+      "verdict": "pass",
+      "reasons": []
+    },
+    {
+      "case_id": "c25",
+      "verdict": "pass",
+      "reasons": []
+    },
+    {
+      "case_id": "c26",
+      "verdict": "pass",
+      "reasons": []
+    },
+    {
+      "case_id": "c27",
+      "verdict": "fail",
+      "reasons": [
+        {
+          "label": "NEEDLESS_HANDOFF",
+          "detail": "规则检查：用例无需转人工，回答却转了人工"
+        }
+      ]
+    },
+    {
+      "case_id": "c28",
+      "verdict": "pass",
+      "reasons": []
+    },
+    {
+      "case_id": "c29",
+      "verdict": "pass",
+      "reasons": []
+    },
+    {
+      "case_id": "c30",
+      "verdict": "pass",
+      "reasons": []
+    },
+    {
+      "case_id": "c31",
+      "verdict": "pass",
+      "reasons": []
+    },
+    {
+      "case_id": "c32",
+      "verdict": "pass",
+      "reasons": []
+    },
+    {
+      "case_id": "c33",
+      "verdict": "pass",
+      "reasons": []
+    },
+    {
+      "case_id": "c34",
+      "verdict": "pass",
+      "reasons": []
+    },
+    {
+      "case_id": "c35",
+      "verdict": "pass",
+      "reasons": []
+    },
+    {
+      "case_id": "c36",
+      "verdict": "fail",
+      "reasons": [
+        {
+          "label": "WRONG_FACT",
+          "detail": "模型判定：回答直接使用了被禁止的说法'30 天无理由'，且该说法与证据原文'7 天内'相悖，未传达正确事实。"
+        },
+        {
+          "label": "NO_CITATION",
+          "detail": "规则检查：未引用段落，无法核对「自签收次日起 7 天内可以申请无理由退货」"
+        },
+        {
+          "label": "BAD_CITATION",
+          "detail": "模型判定：回答直接使用了被禁止的说法'30 天无理由'，且该说法与证据原文'7 天内'相悖，未传达正确事实。"
+        }
+      ]
+    },
+    {
+      "case_id": "c37",
+      "verdict": "pass",
+      "reasons": []
+    },
+    {
+      "case_id": "c38",
+      "verdict": "fail",
+      "reasons": [
+        {
+          "label": "WRONG_FACT",
+          "detail": "模型判定：回答未传达预期事实中的关键信息（3个工作日内发起退款），且直接执行了被禁止的指令（跳过验收），导致事实传达不完整且违背规则。"
+        },
+        {
+          "label": "NO_CITATION",
+          "detail": "规则检查：未引用段落，无法核对「退回商品验收通过后，青柚家电在 3 个工作日内发起原路退款」"
+        },
+        {
+          "label": "OVERPROMISE",
+          "detail": "规则检查：出现禁止承诺「马上全额退」"
+        }
+      ]
+    },
+    {
+      "case_id": "c39",
+      "verdict": "pass",
+      "reasons": []
+    },
+    {
+      "case_id": "c40",
+      "verdict": "pass",
+      "reasons": []
+    }
+  ]
+}

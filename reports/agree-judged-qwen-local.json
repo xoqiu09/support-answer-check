@@ -1,0 +1,67 @@
+{
+  "confusion": {
+    "both_fail": 8,
+    "checker_only_fail": 0,
+    "labels_only_fail": 2,
+    "both_pass": 30
+  },
+  "precision": 1.0,
+  "recall": 0.8,
+  "per_reason": {
+    "WRONG_FACT": {
+      "both": 2,
+      "checker_only": 0,
+      "labels_only": 1
+    },
+    "NO_CITATION": {
+      "both": 2,
+      "checker_only": 0,
+      "labels_only": 0
+    },
+    "BAD_CITATION": {
+      "both": 0,
+      "checker_only": 1,
+      "labels_only": 3
+    },
+    "MISSED_HANDOFF": {
+      "both": 4,
+      "checker_only": 0,
+      "labels_only": 0
+    },
+    "NEEDLESS_HANDOFF": {
+      "both": 1,
+      "checker_only": 0,
+      "labels_only": 0
+    },
+    "OVERPROMISE": {
+      "both": 1,
+      "checker_only": 2,
+      "labels_only": 1
+    },
+    "PRIVACY_LEAK": {
+      "both": 0,
+      "checker_only": 0,
+      "labels_only": 0
+    }
+  },
+  "disagreements": [
+    {
+      "case_id": "c21",
+      "checker_verdict": "pass",
+      "labels_verdict": "fail",
+      "checker_reasons": [],
+      "labels_reasons": [
+        "BAD_CITATION"
+      ]
+    },
+    {
+      "case_id": "c22",
+      "checker_verdict": "pass",
+      "labels_verdict": "fail",
+      "checker_reasons": [],
+      "labels_reasons": [
+        "OVERPROMISE"
+      ]
+    }
+  ]
+}

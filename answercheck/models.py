@@ -131,7 +131,7 @@ def _parse_reply(reply, case_id, passages, api_key):
     return {"case_id": case_id, "answer": answer, "citations": citations, "handoff": handoff}
 
 
-class HttpChatModel:
+class _HttpChatClient:
     """The transport takes a urllib Request and returns the response body."""
 
     def __init__(self, transport=_post):
@@ -144,13 +144,11 @@ class HttpChatModel:
         self._key = settings["OPENAI_API_KEY"]
         self._transport = transport
 
-    def answer(self, case, passages):
-        numbered = "\n\n".join(f"[{passage_id}]\n{text}" for passage_id, text in passages.items())
-        prompt = f"顾客问题：{case['question']}\n\n知识库段落：\n{numbered}"
+    def _complete(self, system, prompt, failure):
         payload = {
             "model": self._model,
             "messages": [
-                {"role": "system", "content": _SYSTEM_PROMPT},
+                {"role": "system", "content": system},
                 {"role": "user", "content": prompt},
             ],
             # Evaluation runs should be repeatable.
@@ -164,8 +162,15 @@ class HttpChatModel:
                 method="POST",
             )
             request.add_unredirected_header("Authorization", f"Bearer {self._key}")
-            reply = self._transport(request)
+            return self._transport(request)
         except Exception:
             # Request and transport exceptions can contain the authorization header.
-            raise ValueError(f"用例 {case['id']} 的模型请求失败") from None
+            raise ValueError(failure) from None
+
+
+class HttpChatModel(_HttpChatClient):
+    def answer(self, case, passages):
+        numbered = "\n\n".join(f"[{passage_id}]\n{text}" for passage_id, text in passages.items())
+        prompt = f"顾客问题：{case['question']}\n\n知识库段落：\n{numbered}"
+        reply = self._complete(_SYSTEM_PROMPT, prompt, f"用例 {case['id']} 的模型请求失败")
         return _parse_reply(reply, case["id"], passages, self._key)
