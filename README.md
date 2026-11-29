@@ -44,6 +44,8 @@ I set the requirements and acceptance criteria and directed AI coding tools to b
 /opt/homebrew/bin/python3 -m answercheck validate --kb data/kb --cases data/cases.jsonl --answers data/answers/careful.jsonl
 ```
 
+两条 `run-bot` 命令成功时无终端输出，会重写已有的示例回答。两条 `validate` 命令成功时会显示“数据检查通过”。
+
 回答 JSONL 可选填 `retrieved`，记录本轮检索实际返回的段落编号，例如 `["returns#1"]`。`validate` 要求该字段是字符串列表。填写后，`check` 会将列表之外的引用标为 `CITATION_NOT_RETRIEVED`，并列出对应段落编号。
 
 生成质检报告、一致性报告和回归报告。回归报告列出哪些题从通过变为不通过，以及哪些题从不通过变为通过。两份报告的题号一致时，`compare` 无退步返回 0，有退步返回 1。题号不一致时返回 2，并列出缺少的题号。
@@ -54,6 +56,12 @@ I set the requirements and acceptance criteria and directed AI coding tools to b
 /opt/homebrew/bin/python3 -m answercheck agree --report reports/naive.json --labels data/labels/naive.jsonl --out reports/agree-naive.json
 /opt/homebrew/bin/python3 -m answercheck agree --report reports/careful.json --labels data/labels/careful.jsonl --out reports/agree-careful.json
 /opt/homebrew/bin/python3 -m answercheck compare --base reports/naive.json --new reports/careful.json > reports/compare.txt
+```
+
+上面五条命令成功时无终端输出，会重写已有的示例报告。用下面的命令查看回归报告。
+
+```sh
+cat reports/compare.txt
 ```
 
 运行单元测试。
@@ -80,15 +88,25 @@ I set the requirements and acceptance criteria and directed AI coding tools to b
 
 这里的精确率是质检判不通过的题里，标注也判不通过的比例。召回率是标注判不通过的题里，质检也判不通过的比例。两个数都只描述这组虚构用例的判定。
 
-careful 的原因标签全部一致。naive 的原因差异从三道题减到一道，40 道题的通过判定维持原样。事实匹配会统一常见数字及单位写法，并使用知识库里列出的同义词。例如，「通过身份验证」也能匹配「核验身份」，c33 和 c40 现在只报告漏转人工。[同义词表](data/kb/synonyms.json)
+careful 的原因标签全部一致。naive 的原因差异从三道题减到一道，40 道题的通过判定维持原样。一致性报告的 `disagreements` 只列双方通过判定不同的题，所以 naive 的列表为空。原因标签的差异计入 `per_reason`。事实匹配会统一常见数字及单位写法，并使用知识库里列出的同义词。例如，「通过身份验证」也能匹配「核验身份」，c33 和 c40 现在只报告漏转人工。[同义词表](data/kb/synonyms.json)
 
-c26 问已安装的洗衣机能否无理由退货。双方都指出回答漏了已安装商品的例外。引用段落写着「商品须未安装」，读者能从中找到相关依据。规则额外判引用有误，因为该段没有逐字包含用例指定的证据「定制商品和已安装的商品不适用无理由退货」。
+c26 问已安装的洗衣机能否无理由退货。双方都指出回答漏了已安装商品的例外。引用段落写着「商品须未安装」，读者能从中找到相关依据。规则额外判引用有误，因为该段没有逐字包含用例指定的证据「定制商品和已安装的商品不适用无理由退货」。[c26 质检结果](reports/naive.json#L309-L320) · [c26 独立标注](data/labels/naive.jsonl#L26)
 
 ## 留出集
 
 Codex 根据知识库手写了 12 道新题和两套固定回答。两套回答共用一份预先写好的标签，各有 6 条正确转述和 6 条改错事实的回答。用旧版检查器跑完后，保留同一批数据来测新版。新版试跑发现数字前的空格也会造成漏判，修正后进行了复跑。[用例](data/heldout/cases.jsonl) · [标签](data/heldout/labels.jsonl)
 
-旧版的判定与标签一致 10/24 条（naive 4/12，careful 6/12）。用这批题发现并修正数字前的空格问题后，同批复跑一致 24/24 条。两套回答各通过 6 条，另 6 条都判事实错误。独立盲测需要在规则定稿后首次评测新题。用上面的两条 `check` 和两条 `agree` 命令复跑前，先运行 `mkdir -p out/heldout`，再把这四条命令中的所有 `reports/` 路径前缀改为 `out/heldout/`。用例改用 `data/heldout/cases.jsonl`，两套回答改用 `data/heldout/answers/` 下的同名文件，标签都用 `data/heldout/labels.jsonl`。[修改前报告](reports/heldout-before.json) · [修改后报告](reports/heldout-after.json)
+旧版的判定与标签一致 10/24 条（naive 4/12，careful 6/12）。用这批题发现并修正数字前的空格问题后，同批复跑一致 24/24 条。两套回答各通过 6 条，另 6 条都判事实错误。独立盲测需要在规则定稿后首次评测新题。[修改前报告（代码版本 `9fb1b35`）](reports/heldout-before.json) · [修改后报告](reports/heldout-after.json)
+
+用当前版本复跑留出集，结果写入 `out/heldout/`。
+
+```sh
+mkdir -p out/heldout
+/opt/homebrew/bin/python3 -m answercheck check --kb data/kb --cases data/heldout/cases.jsonl --policy data/policy.json --answers data/heldout/answers/naive.jsonl --out out/heldout/naive.json
+/opt/homebrew/bin/python3 -m answercheck agree --report out/heldout/naive.json --labels data/heldout/labels.jsonl --out out/heldout/agree-naive.json
+/opt/homebrew/bin/python3 -m answercheck check --kb data/kb --cases data/heldout/cases.jsonl --policy data/policy.json --answers data/heldout/answers/careful.jsonl --out out/heldout/careful.json
+/opt/homebrew/bin/python3 -m answercheck agree --report out/heldout/careful.json --labels data/heldout/labels.jsonl --out out/heldout/agree-careful.json
+```
 
 ## 还没做
 
