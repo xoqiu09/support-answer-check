@@ -4,7 +4,8 @@ from .checks import CITATION_NOT_RETRIEVED, REASON_LABELS, add_case_id, check_an
 
 
 def build_report(bot, cases, answers, passages, policy, synonyms=None):
-    answers_by_id, errors = index_answers(answers)
+    cases = list(cases)
+    answers_by_id, errors = index_answers(answers, {case["id"] for case in cases})
     if errors:
         raise ValueError("\n".join(errors))
     by_reason = dict.fromkeys(REASON_LABELS, 0)

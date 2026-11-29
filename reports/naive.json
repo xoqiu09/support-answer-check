@@ -145,7 +145,7 @@
       "reasons": [
         {
           "label": "WRONG_FACT",
-          "detail": "缺少「15 天」"
+          "detail": "缺少「15 天内申请检测」"
         },
         {
           "label": "BAD_CITATION",

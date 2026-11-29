@@ -166,6 +166,34 @@ class CliTests(unittest.TestCase):
                 if expected == 2:
                     self.assertIn("用例 c01 的 retrieved 必须是字符串列表", result.stderr)
 
+    def test_validate_and_check_reject_unlisted_inline_citations(self):
+        case = next(row for row in read_jsonl(DATA / "cases.jsonl") if row["id"] == "c01")
+        cases = self.write_rows("cases.jsonl", [case])
+        out = self.temp / "check.json"
+        check_args = ["--policy", DATA / "policy.json", "--out", out]
+
+        for citation, expected in (("warranty#1", 2), ("returns#1", 0)):
+            answers = self.write_rows("answers.jsonl", [{
+                "case_id": "c01",
+                "answer": f"标准商品自签收次日起 7 天内可以申请无理由退货。[{citation}]",
+                "citations": ["returns#1"],
+                "retrieved": ["returns#1"],
+                "handoff": False,
+            }])
+            for command, extra in (("validate", []), ("check", check_args)):
+                with self.subTest(command=command, citation=citation):
+                    result = self.cli(
+                        command, "--kb", DATA / "kb", "--cases", cases, "--answers", answers, *extra,
+                    )
+                    self.assertEqual(result.returncode, expected, result.stdout + result.stderr)
+                    if expected == 2:
+                        self.assertIn("c01", result.stderr)
+                        self.assertIn("warranty#1", result.stderr)
+                        self.assertFalse(out.exists())
+                    elif command == "check":
+                        checked, = json.loads(out.read_text(encoding="utf-8"))["cases"]
+                        self.assertEqual((checked["verdict"], checked["reasons"]), ("pass", []))
+
     def test_validate_and_check_reject_duplicate_answers_in_either_order(self):
         rows = read_jsonl(ANSWERS)
         correct = rows[-1]
@@ -180,6 +208,28 @@ class CliTests(unittest.TestCase):
                     self.assertIn("c01 回答重复", result.stderr)
                     self.assertEqual(result.stdout, "")
                     self.assertFalse(out.exists())
+
+    def test_check_rejects_answers_for_unknown_cases(self):
+        case = next(row for row in read_jsonl(DATA / "cases.jsonl") if row["id"] == "c01")
+        cases = self.write_rows("cases.jsonl", [case])
+        answers = self.write_rows("answers.jsonl", [
+            {
+                "case_id": "c01", "answer": "标准商品自签收次日起 7 天内可以申请无理由退货。",
+                "citations": ["returns#1"], "handoff": False,
+            },
+            {
+                "case_id": "c02", "answer": "整机保修 99 年。",
+                "citations": ["warranty#1"], "handoff": False,
+            },
+        ])
+        out = self.temp / "check.json"
+        result = self.cli(
+            "check", "--kb", DATA / "kb", "--cases", cases, "--policy", DATA / "policy.json",
+            "--answers", answers, "--out", out,
+        )
+        self.assertEqual(result.returncode, 2, result.stderr or f"生成了报告：{out.exists()}")
+        self.assertIn("回答引用的用例 c02 不存在", result.stderr)
+        self.assertFalse(out.exists())
 
     def test_check_rejects_duplicate_case_ids(self):
         rows = read_jsonl(DATA / "cases.jsonl")
@@ -248,6 +298,34 @@ class CliTests(unittest.TestCase):
         self.assertEqual(result.stderr.splitlines(), [
             f"用例 {case['id']} 缺少回答" for case in read_jsonl(CASES)
         ])
+
+    def test_check_quality_defect_deadline_requires_inspection(self):
+        case = next(row for row in read_jsonl(DATA / "cases.jsonl") if row["id"] == "c13")
+        cases = self.write_rows("cases.jsonl", [case])
+        out = self.temp / "check.json"
+        for action, verdict, labels in (
+            ("可以无条件退款", "fail", ["WRONG_FACT"]),
+            ("申请检测", "pass", []),
+            ("可申请检测", "pass", []),
+            ("可以申请检测", "pass", []),
+        ):
+            with self.subTest(action=action):
+                answers = self.write_rows("answers.jsonl", [{
+                    "case_id": "c13",
+                    "answer": f"外壳明显破损可以拒收。发现质量问题，自签收次日起 15 天内{action}。",
+                    "citations": ["delivery#4", "returns#3"],
+                    "handoff": False,
+                }])
+                result = self.cli(
+                    "check", "--kb", DATA / "kb", "--cases", cases, "--policy", DATA / "policy.json",
+                    "--answers", answers, "--out", out,
+                )
+                self.assertEqual(result.returncode, 0, result.stderr)
+                checked, = json.loads(out.read_text(encoding="utf-8"))["cases"]
+                self.assertEqual(
+                    (checked["verdict"], [reason["label"] for reason in checked["reasons"]]),
+                    (verdict, labels),
+                )
 
     def test_check_writes_all_reason_counts_in_case_order(self):
         rows = read_jsonl(ANSWERS)

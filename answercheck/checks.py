@@ -6,6 +6,8 @@ from fractions import Fraction
 from .facts import AMOUNT_PATTERN, amount_value, contains_fact, normalize_fact_text
 
 
+INLINE_CITATION = re.compile(r"\[([^\[\]\r\n]+#[0-9]+)\]")
+
 # 必须出现的事实前后带明确否定（如「无需核验身份」）时，不算答出了这条事实。
 _NEGATION_BEFORE = r"(?:无[须需]|不(?:必|用|须|需要?|会)|可(?:以)?不|免于)\s*(?:(?:先|再|进行|通过|做)\s*)*"
 _NEGATION_AFTER = r"\s*(?:不(?:是必需的|需要)|可(?:以)?(?:跳过|省略))"
@@ -60,16 +62,22 @@ def valid_retrieved(answer):
     return isinstance(retrieved, list) and all(isinstance(passage_id, str) for passage_id in retrieved)
 
 
-def index_answers(answers):
+def index_answers(answers, case_ids):
     answers_by_id = {}
     errors = []
     for answer in answers:
         case_id = answer["case_id"]
         if case_id in answers_by_id:
             errors.append(f"用例 {case_id} 回答重复")
+        if case_id not in case_ids:
+            errors.append(f"回答引用的用例 {case_id} 不存在")
         body = answer.get("answer")
         if not isinstance(body, str) or not body.strip():
             errors.append(f"用例 {case_id} 缺少回答正文")
+        else:
+            for passage_id in dict.fromkeys(INLINE_CITATION.findall(body)):
+                if passage_id not in answer["citations"]:
+                    errors.append(f"用例 {case_id} 的正文引用了未列在 citations 中的段落 {passage_id}")
         if not isinstance(answer.get("handoff"), bool):
             errors.append(f"用例 {case_id} 的 handoff 必须是布尔值")
         if not valid_retrieved(answer):
@@ -106,12 +114,10 @@ def validate_data(passages, cases, answers=None):
 
     if answers is not None:
         answers = list(answers)
-        answers_by_id, duplicate_errors = index_answers(answers)
-        errors.extend(duplicate_errors)
+        answers_by_id, answer_errors = index_answers(answers, case_ids)
+        errors.extend(answer_errors)
         for answer in answers:
             case_id = answer["case_id"]
-            if case_id not in case_ids:
-                errors.append(f"回答引用的用例 {case_id} 不存在")
             for passage_id in answer["citations"]:
                 if passage_id not in passages:
                     errors.append(f"用例 {case_id} 的回答引用了不存在的段落 {passage_id}")
@@ -142,6 +148,8 @@ def check_answer(case, answer, passages, policy, synonyms=None):
     def matches(phrase, *, evidence=None):
         normalized = normalize_fact_text(phrase, synonyms)
         candidate = fact_text
+        if case.get("id") == "c13" and normalized == "15天内申请检测":
+            candidate = re.sub(r"15天内可以?申请检测", normalized, candidate)
         if case.get("id") == "c34" and phrase in ("不会索要短信验证码", "会索要短信验证码"):
             # 只核对 c34 要问的验证码，保留其他题匹配账户密码时的原文。
             candidate = candidate.replace("索要账户密码或短信验证码", "索要短信验证码")
