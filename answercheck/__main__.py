@@ -52,6 +52,12 @@ def _check(args):
     cases = _read_jsonl(args.cases)
     answers = _read_jsonl(args.answers)
     policy = _read_json(args.policy)
+    try:
+        overwrites_policy = args.out.samefile(args.policy)
+    except FileNotFoundError:
+        overwrites_policy = False
+    if overwrites_policy:
+        raise ValueError("--out 与 --policy 指向同一个文件")
     bot = args.answers.name.removesuffix(".jsonl")
     synonyms = load_synonyms(args.kb)
     _write_json(build_report(bot, cases, answers, passages, policy, synonyms), args.out)

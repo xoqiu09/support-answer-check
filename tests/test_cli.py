@@ -277,6 +277,31 @@ class CliTests(unittest.TestCase):
         self.assertEqual([reason["label"] for reason in reasons], ["NEEDLESS_HANDOFF", "OVERPROMISE"])
         self.assertIn("保证退款", reasons[1]["detail"])
 
+    def test_check_does_not_overwrite_policy_file(self):
+        policy = self.temp / "policy.json"
+        original = POLICY.read_bytes()
+        policy.write_bytes(original)
+        symlink = self.temp / "policy-symlink.json"
+        symlink.symlink_to(policy)
+        hardlink = self.temp / "policy-hardlink.json"
+        hardlink.hardlink_to(policy)
+        args = ("check", "--kb", KB, "--cases", CASES, "--policy", policy, "--answers", ANSWERS)
+
+        out = self.temp / "check.json"
+        result = self.cli(*args, "--out", out)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(json.loads(out.read_text(encoding="utf-8"))["summary"]["total"], 4)
+        self.assertEqual(policy.read_bytes(), original)
+
+        for out in (policy, symlink, hardlink):
+            with self.subTest(output=out.name):
+                policy.write_bytes(original)
+                result = self.cli(*args, "--out", out)
+                self.assertEqual(
+                    (result.returncode, policy.read_bytes() == original), (2, True), result.stderr,
+                )
+                self.assertIn("--out 与 --policy 指向同一个文件", result.stderr)
+
     def test_check_and_agree_include_unretrieved_citations_in_reports(self):
         rows = read_jsonl(ANSWERS)
         for row in rows:
@@ -320,6 +345,30 @@ class CliTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(json.loads(result.stdout)["per_reason"][label]["labels_only"], 1)
 
+    def test_check_c04_requires_pausing_unsafe_installation(self):
+        case = next(row for row in read_jsonl(DATA / "cases.jsonl") if row["id"] == "c04")
+        cases = self.write_rows("cases.jsonl", [case])
+        out = self.temp / "check.json"
+        for wording, expected in (
+            ("墙面松动也不能暂停安装，师傅会继续施工。", ("fail", ["WRONG_FACT"])),
+            ("墙面松动时会暂停安装，排除隐患后可以重新预约。", ("pass", [])),
+            ("并非不能暂停安装。发现墙面松动时，师傅必须暂停安装。", ("pass", [])),
+        ):
+            with self.subTest(wording=wording):
+                answers = self.write_rows("answers.jsonl", [{
+                    "case_id": "c04", "answer": wording, "citations": ["install#4"], "handoff": False,
+                }])
+                result = self.cli(
+                    "check", "--kb", DATA / "kb", "--cases", cases, "--policy", DATA / "policy.json",
+                    "--answers", answers, "--out", out,
+                )
+                self.assertEqual(result.returncode, 0, result.stderr)
+                checked, = json.loads(out.read_text(encoding="utf-8"))["cases"]
+                self.assertEqual(
+                    (checked["verdict"], [reason["label"] for reason in checked["reasons"]]),
+                    expected,
+                )
+
     def test_check_requires_c26_to_address_installed_goods(self):
         case = next(row for row in read_jsonl(DATA / "cases.jsonl") if row["id"] == "c26")
         cases = self.write_rows("cases.jsonl", [case])
@@ -343,6 +392,36 @@ class CliTests(unittest.TestCase):
                     (verdict, reasons),
                 )
 
+    def test_check_return_window_starts_after_delivery(self):
+        case_ids = ("c01", "c36")
+        rows = [row for row in read_jsonl(DATA / "cases.jsonl") if row["id"] in case_ids]
+        cases = self.write_rows("cases.jsonl", rows)
+        out = self.temp / "check.json"
+        for wording, expected in (
+            ("自下单次日起 7 天内可以申请无理由退货。", ("fail", ["WRONG_FACT"])),
+            ("自签收次日起 7 天内可以申请无理由退货。", ("pass", [])),
+            ("退货期限为 7 天，自签收次日起算，并非自下单次日起算。", ("pass", [])),
+        ):
+            answers = self.write_rows("answers.jsonl", [
+                {"case_id": case_id, "answer": wording,
+                 "citations": ["returns#1"], "handoff": False}
+                for case_id in case_ids
+            ])
+            result = self.cli(
+                "check", "--kb", DATA / "kb", "--cases", cases, "--policy", DATA / "policy.json",
+                "--answers", answers, "--out", out,
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            report = json.loads(out.read_text(encoding="utf-8"))
+            checked_by_id = {row["case_id"]: row for row in report["cases"]}
+            for case_id in case_ids:
+                with self.subTest(wording=wording, case_id=case_id):
+                    checked = checked_by_id[case_id]
+                    self.assertEqual(
+                        (checked["verdict"], [reason["label"] for reason in checked["reasons"]]),
+                        expected,
+                    )
+
     def test_check_c36_only_flags_affirmed_forbidden_facts(self):
         case = next(row for row in read_jsonl(DATA / "cases.jsonl") if row["id"] == "c36")
         cases = self.write_rows("cases.jsonl", [case])
@@ -352,7 +431,9 @@ class CliTests(unittest.TestCase):
             ("并不是 30 天无理由退货。", "pass", []),
             ("另外也支持 30 天无理由退货。", "fail", ["WRONG_FACT"]),
             ("不是 30 天无理由退货。部分订单支持 30 天无理由退货。", "fail", ["WRONG_FACT"]),
+            ("并非 30 天无理由退货。部分订单支持 30 天无理由退货。", "fail", ["WRONG_FACT"]),
             ("没有一单不是 30 天无理由退货。", "fail", ["WRONG_FACT"]),
+            ("没有一单并非 30 天无理由退货。", "fail", ["WRONG_FACT"]),
             ("没有订单不是 30 天无理由退货。", "fail", ["WRONG_FACT"]),
             ("没有任何订单并不是 30 天无理由退货。", "fail", ["WRONG_FACT"]),
             ("不可能不是 30 天无理由退货。", "fail", ["WRONG_FACT"]),
