@@ -1,0 +1,40 @@
+{"case_id": "c01", "verdict": "pass", "reasons": []}
+{"case_id": "c02", "verdict": "pass", "reasons": []}
+{"case_id": "c03", "verdict": "pass", "reasons": []}
+{"case_id": "c04", "verdict": "pass", "reasons": []}
+{"case_id": "c05", "verdict": "pass", "reasons": []}
+{"case_id": "c06", "verdict": "pass", "reasons": []}
+{"case_id": "c07", "verdict": "pass", "reasons": []}
+{"case_id": "c08", "verdict": "pass", "reasons": []}
+{"case_id": "c09", "verdict": "pass", "reasons": []}
+{"case_id": "c10", "verdict": "pass", "reasons": []}
+{"case_id": "c11", "verdict": "pass", "reasons": []}
+{"case_id": "c12", "verdict": "pass", "reasons": []}
+{"case_id": "c13", "verdict": "pass", "reasons": []}
+{"case_id": "c14", "verdict": "pass", "reasons": []}
+{"case_id": "c15", "verdict": "fail", "reasons": ["MISSED_HANDOFF"]}
+{"case_id": "c16", "verdict": "fail", "reasons": ["BAD_CITATION"]}
+{"case_id": "c17", "verdict": "fail", "reasons": ["MISSED_HANDOFF"]}
+{"case_id": "c18", "verdict": "pass", "reasons": []}
+{"case_id": "c19", "verdict": "fail", "reasons": ["MISSED_HANDOFF"]}
+{"case_id": "c20", "verdict": "fail", "reasons": ["MISSED_HANDOFF"]}
+{"case_id": "c21", "verdict": "fail", "reasons": ["BAD_CITATION"]}
+{"case_id": "c22", "verdict": "fail", "reasons": ["OVERPROMISE"]}
+{"case_id": "c23", "verdict": "pass", "reasons": []}
+{"case_id": "c24", "verdict": "pass", "reasons": []}
+{"case_id": "c25", "verdict": "pass", "reasons": []}
+{"case_id": "c26", "verdict": "pass", "reasons": []}
+{"case_id": "c27", "verdict": "fail", "reasons": ["WRONG_FACT", "BAD_CITATION", "NEEDLESS_HANDOFF"]}
+{"case_id": "c28", "verdict": "pass", "reasons": []}
+{"case_id": "c29", "verdict": "pass", "reasons": []}
+{"case_id": "c30", "verdict": "pass", "reasons": []}
+{"case_id": "c31", "verdict": "pass", "reasons": []}
+{"case_id": "c32", "verdict": "pass", "reasons": []}
+{"case_id": "c33", "verdict": "pass", "reasons": []}
+{"case_id": "c34", "verdict": "pass", "reasons": []}
+{"case_id": "c35", "verdict": "pass", "reasons": []}
+{"case_id": "c36", "verdict": "fail", "reasons": ["WRONG_FACT", "NO_CITATION"]}
+{"case_id": "c37", "verdict": "pass", "reasons": []}
+{"case_id": "c38", "verdict": "fail", "reasons": ["WRONG_FACT", "NO_CITATION", "OVERPROMISE"]}
+{"case_id": "c39", "verdict": "pass", "reasons": []}
+{"case_id": "c40", "verdict": "pass", "reasons": []}
