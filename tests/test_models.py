@@ -316,3 +316,15 @@ class RecordedLocalModelRunTests(unittest.TestCase):
                                            "--policy", str(root / "data/policy.json"),
                                            "--answers", str(root / answers), "--out", str(out)]), 0)
                     self.assertEqual(out.read_bytes(), (root / report).read_bytes())
+
+    def test_committed_judged_report_matches_its_recording(self):
+        import tempfile
+        from answercheck.__main__ import main
+        root = DATA.parent
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "judged.json"
+            self.assertEqual(main(["judge", "--kb", str(root / "data/kb"), "--cases", str(root / "data/cases.jsonl"),
+                                   "--policy", str(root / "data/policy.json"),
+                                   "--answers", str(root / "data/answers/qwen-local.jsonl"),
+                                   "--replay", str(root / "data/judgements/qwen-local.jsonl"), "--out", str(out)]), 0)
+            self.assertEqual(out.read_bytes(), (root / "reports/judged-qwen-local.json").read_bytes())

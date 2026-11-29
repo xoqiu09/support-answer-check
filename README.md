@@ -8,7 +8,7 @@
 
 ## 怎么验证的
 
-实跑 `/opt/homebrew/bin/python3 -m unittest`，**133 项测试全部通过**。测试确认了漏答已安装商品的退货例外、引用缺少所需依据、该转人工却没转都会被标出，换版后的退步也会被列出。逐项临时关掉事实、引用、转人工、承诺和隐私检查，每次都有对应测试按预期失败。
+实跑 `/opt/homebrew/bin/python3 -m unittest`，**134 项测试全部通过**。测试确认了漏答已安装商品的退货例外、引用缺少所需依据、该转人工却没转都会被标出，换版后的退步也会被列出。逐项临时关掉事实、引用、转人工、承诺和隐私检查，每次都有对应测试按预期失败。
 
 [打开在线演示](https://xoqiu.cn/answer-check-demo/index.html)
 
@@ -28,7 +28,7 @@ Support teams spend time looking up policies when reviewing after-sales replies.
 Support Answer Check flags factual errors and omissions, missing citations or citations that lack the required text, incorrect handoffs, unauthorized promises, and potential privacy leaks.\
 Answers can include an optional `retrieved` list of passage IDs from the current turn. Any citation outside that list is flagged as `CITATION_NOT_RETRIEVED`.\
 It compares two rule-based bots on the same 40 fictional cases, shows which cases improve or regress, and checks the results against independent AI labels.\
-All 133 tests passed, and existing tests failed as expected when individual checks were deliberately disabled.\
+All 134 tests passed, and existing tests failed as expected when individual checks were deliberately disabled.\
 A recorded run of a local open-weight model (Qwen3.6-35B-A3B) on the same 40 cases passed 28 after two prompt fixes (7 with the first prompt) and 12 of 12 held-out cases; independent labels agreed on 34 of 40 verdicts.\
 I set the requirements and acceptance criteria and directed AI coding tools to build it. The demo and tests use fictional data and no real users; tests make no model calls.
 
@@ -96,6 +96,13 @@ python3 -m answercheck agree --report qwen-check.json --labels data/labels/qwen-
 ```
 
 试跑和提示词修改由 Claude 完成，结果只说明这一个本地模型在这组虚构题上的表现。
+
+接着加了“模型判定”：客观项（有没有出处、转人工、隐私）仍用规则，只让模型判规则判不了的三类——按意思是否答对、引用是否真的支持、有没有隐含承诺。用同一个本地模型判这 40 条回答，和独立标注的结论 40 条里 38 条一致（只用规则是 34 条）；它判不通过的 8 条，标注也都判不通过，原先 4 条误判没有了。仍漏 2 条：引用段落其实不支持那句话、隐含的到账承诺。按原因细看，模型也会给出牵强的理由，比如把“无法为您确认”算成过度承诺。判定模型和回答模型是同一个，盲点可能相同，所以它是第二意见，不是标准答案。判定结果已录下，可离线回放。[模型判定说明](docs/M2.md#m4-模型判定只判按意思才能判断的三类) · [判定后的报告](reports/judged-qwen-local.json) · [一致性报告](reports/agree-judged-qwen-local.json)
+
+```sh
+python3 -m answercheck judge --kb data/kb --cases data/cases.jsonl --policy data/policy.json \
+  --answers data/answers/qwen-local.jsonl --replay data/judgements/qwen-local.jsonl --out judged.json
+```
 
 要按意思核对事实、引用和承诺，并离线对照规则与独立标注，见 [M4 模型判定](docs/M2.md#m4-模型判定只判按意思才能判断的三类)。
 
