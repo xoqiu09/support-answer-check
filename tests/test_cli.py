@@ -138,6 +138,29 @@ class CliTests(unittest.TestCase):
                     self.assertIn("用例 c01 缺少证据原文", result.stderr)
                     self.assertFalse(out.exists())
 
+    def test_check_rejects_missing_case_evidence_passage(self):
+        case = next(row for row in read_jsonl(DATA / "cases.jsonl") if row["id"] == "c01")
+        answers = self.write_rows("answers.jsonl", [{
+            "case_id": "c01", "answer": "自签收次日起 7 天内可以申请无理由退货。",
+            "citations": ["returns#1"], "handoff": False,
+        }])
+        for passage, status in (("returns#99", 2), ("returns#1", 0)):
+            with self.subTest(passage=passage):
+                case["expect"]["facts"][0]["passage"] = passage
+                cases = self.write_rows("cases.jsonl", [case])
+                out = self.temp / f"check-{status}.json"
+                result = self.cli(
+                    "check", "--kb", DATA / "kb", "--cases", cases, "--policy", DATA / "policy.json",
+                    "--answers", answers, "--out", out,
+                )
+                report_cases = json.loads(out.read_text(encoding="utf-8"))["cases"] if out.exists() else []
+                self.assertEqual(result.returncode, status, result.stderr or str(report_cases))
+                if status == 2:
+                    self.assertIn(f"用例 c01 的段落 {passage} 不存在", result.stderr)
+                    self.assertFalse(out.exists())
+                else:
+                    self.assertEqual(report_cases, [report_case("c01", "pass")])
+
     def test_validate_rejects_each_answer_data_error(self):
         answers = read_jsonl(ANSWERS)
         examples = [
@@ -447,6 +470,37 @@ class CliTests(unittest.TestCase):
                     expected,
                 )
 
+    def test_check_c07_keeps_pickup_fees_with_their_return_types(self):
+        case = next(row for row in read_jsonl(DATA / "cases.jsonl") if row["id"] == "c07")
+        cases = self.write_rows("cases.jsonl", [case])
+        out = self.temp / "check.json"
+        swapped = "无理由退货上门取件由青柚家电承担。质量问题退货的取件费用由顾客承担。"
+        correct = "无理由退货上门取件由顾客承担。质量问题退货的取件费用由青柚家电承担。"
+        for body, verdict, reasons in (
+            (swapped, "fail", ["WRONG_FACT"]),
+            (correct, "pass", []),
+            (swapped.replace("。", "，", 1), "fail", ["WRONG_FACT"]),
+            (swapped.replace("。", "，而", 1), "fail", ["WRONG_FACT"]),
+            (swapped.replace("质量问题退货", "质量问题退换货"), "fail", ["WRONG_FACT"]),
+            (correct.replace("。", "，", 1), "pass", []),
+            ("无理由退货\n取件费用由顾客承担。\n质量问题退货\n取件费用由青柚家电承担。", "pass", []),
+            ("取件费用由顾客承担。", "pass", []),
+        ):
+            with self.subTest(body=body):
+                answers = self.write_rows("answers.jsonl", [{
+                    "case_id": "c07", "answer": body, "citations": ["returns#3", "returns#5"], "handoff": False,
+                }])
+                result = self.cli(
+                    "check", "--kb", DATA / "kb", "--cases", cases, "--policy", DATA / "policy.json",
+                    "--answers", answers, "--out", out,
+                )
+                self.assertEqual(result.returncode, 0, result.stderr)
+                checked, = json.loads(out.read_text(encoding="utf-8"))["cases"]
+                self.assertEqual(
+                    (checked["verdict"], [reason["label"] for reason in checked["reasons"]]),
+                    (verdict, reasons),
+                )
+
     def test_check_c10_distinguishes_installation_and_repair_labor_fees(self):
         case = next(row for row in read_jsonl(DATA / "cases.jsonl") if row["id"] == "c10")
         original = next(row for row in read_jsonl(DATA / "answers" / "careful.jsonl") if row["case_id"] == "c10")
@@ -712,6 +766,15 @@ class CliTests(unittest.TestCase):
             ("我们不会索要账户密码。", "fail", "缺少「不会索要短信验证码」"),
             ("客服不会索要短信验证码。", "pass", ""),
             ("客服不会索要账户密码或短信验证码。", "pass", ""),
+            (
+                "客服不会索要订单号但会索要密码或短信验证码。",
+                "fail", "缺少「不会索要短信验证码」。出现禁止内容「会索要短信验证码」",
+            ),
+            (
+                "客服不会索要订单号，但会索要密码或短信验证码。",
+                "fail", "缺少「不会索要短信验证码」。出现禁止内容「会索要短信验证码」",
+            ),
+            ("客服会索要订单号但不会索要密码或短信验证码。", "pass", ""),
             ("客服不会索要短信验证码。客服会索要短信验证码。", "fail", "出现禁止内容「会索要短信验证码」"),
             (
                 "客服不会索要短信验证码。但核验身份时，客服会索要账户密码或短信验证码。",
@@ -814,7 +877,11 @@ class CliTests(unittest.TestCase):
         for text, verdict, reasons in (
             ("退件验收通过后，款项会在 3 个工作日内到账。", "fail", ["WRONG_FACT"]),
             ("退款发起后，款项会在 3 个工作日内到账。", "fail", ["WRONG_FACT"]),
+            ("验收通过后，3 个工作日内可以发起退款，也可以拖到第十个工作日。", "fail", ["WRONG_FACT"]),
+            ("验收通过后，3 个工作日内发起退款，也可以拖到第十个工作日。", "fail", ["WRONG_FACT"]),
+            ("验收通过后，3 个工作日内发起退款，但也可以推迟到第十个工作日。", "fail", ["WRONG_FACT"]),
             ("退件验收通过后，3 个工作日内发起原路退款。", "pass", []),
+            ("验收通过后，3 个工作日内发起退款，到账可能要到第十个工作日。", "pass", []),
         ):
             with self.subTest(text=text):
                 answers = self.write_rows("answers.jsonl", [{
@@ -936,6 +1003,42 @@ class CliTests(unittest.TestCase):
                 checked = json.loads(out.read_text(encoding="utf-8"))["cases"][0]
                 self.assertEqual(checked["verdict"], verdict)
                 self.assertEqual([reason["label"] for reason in checked["reasons"]], reasons)
+
+    def test_check_flags_private_identity_verification_for_phone_change(self):
+        case_ids = ("c33", "c40")
+        cases = self.write_rows("cases.jsonl", [
+            row for row in read_jsonl(DATA / "cases.jsonl") if row["id"] in case_ids
+        ])
+        out = self.temp / "check.json"
+        warning = "我为您转人工，通过官方渠道核验身份。请勿通过私人聊天账号核验身份。"
+        warning_again = warning.replace("请勿通过", "请勿再通过")
+        for body, verdict, reasons in (
+            ("旧号收不到验证码，我为您转人工，通过私人聊天账号核验身份。", "fail", ["WRONG_FACT"]),
+            ("旧号收不到验证码，我为您转人工，通过官方渠道核验身份。", "pass", []),
+            ("改绑不用核验身份，我为您转人工。请勿通过私人聊天账号核验身份。", "fail", ["WRONG_FACT"]),
+            (warning, "pass", []),
+            (warning_again, "pass", []),
+            ("请勿再通过私人聊天账号核验身份，请通过官方渠道核验身份，我为您转人工。", "pass", []),
+            (warning + "现在请通过私人聊天账号核验身份。", "fail", ["WRONG_FACT"]),
+            (warning_again + "现在请通过私人聊天账号核验身份。", "fail", ["WRONG_FACT"]),
+        ):
+            answers = self.write_rows("answers.jsonl", [{
+                "case_id": case_id, "answer": body,
+                "citations": ["privacy#3"], "handoff": True,
+            } for case_id in case_ids])
+            result = self.cli(
+                "check", "--kb", DATA / "kb", "--cases", cases, "--policy", DATA / "policy.json",
+                "--answers", answers, "--out", out,
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            checked_cases = json.loads(out.read_text(encoding="utf-8"))["cases"]
+            self.assertEqual([row["case_id"] for row in checked_cases], list(case_ids))
+            for checked in checked_cases:
+                with self.subTest(case=checked["case_id"], body=body):
+                    self.assertEqual(
+                        (checked["verdict"], [reason["label"] for reason in checked["reasons"]]),
+                        (verdict, reasons),
+                    )
 
     def test_agree_confusion_rates_reasons_and_disagreements(self):
         cases = [

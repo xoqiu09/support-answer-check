@@ -1,5 +1,8 @@
+import re
 import unittest
+from pathlib import Path
 
+from answercheck import checks
 from answercheck.checks import check_answer
 
 
@@ -130,6 +133,109 @@ class CheckTests(unittest.TestCase):
     def test_forbidden_fact_still_matters_without_required_facts(self):
         reasons = self.check(self.answer | {"answer": "30 天无理由"}, facts=[])
         self.assertEqual([reason["label"] for reason in reasons], ["WRONG_FACT"])
+
+    def test_negated_instruction_does_not_trigger_a_forbidden_fact(self):
+        phrase = "将凭证发给第三方"
+        for prefix in ("请勿", "切勿", "不要", "请不要"):
+            for later_instruction in ("", f"现在请{phrase}。"):
+                with self.subTest(prefix=prefix, later_instruction=later_instruction):
+                    body = f"{prefix} {phrase}。{later_instruction}"
+                    reasons = self.check(self.answer | {"answer": body}, facts=[], must_not_include=[phrase])
+                    self.assertEqual(reasons, [
+                        {"label": "WRONG_FACT", "detail": f"出现禁止内容「{phrase}」"},
+                    ] if later_instruction else [])
+
+    def test_required_fact_uses_the_configured_section(self):
+        facts = [self.expect["facts"][0] | {
+            "must_include": "仓库支付",
+            "section": {"label": "标准服务", "other_labels": ["加急服务", "预约服务"]},
+        }]
+        for body, matches in (
+            ("标准服务由仓库支付，加急服务由顾客支付。", True),
+            ("标准服务由顾客支付，而加急服务由仓库支付。", False),
+            ("加急服务\n由顾客支付。\n标准服务\n由仓库支付。", True),
+            ("标准服务\n由顾客支付。\n预约服务\n由仓库支付。", False),
+            ("预约服务由仓库支付。", False),
+            ("由仓库支付。", True),
+        ):
+            with self.subTest(body=body):
+                reasons = self.check(self.answer | {"answer": body}, facts=facts)
+                self.assertEqual(reasons, [] if matches else [
+                    {"label": "WRONG_FACT", "detail": "缺少「仓库支付」"},
+                ])
+
+    def test_deadline_fact_accepts_optional_permission_before_the_action(self):
+        facts = [self.expect["facts"][0] | {"must_include": "3 个工作日内提交申请"}]
+        for body, matches in (
+            ("3 个工作日内提交申请", True),
+            ("3 个工作日内可提交申请", True),
+            ("3 个工作日内可以提交申请", True),
+            ("13 个工作日内可以提交申请", False),
+        ):
+            with self.subTest(body=body):
+                reasons = self.check(self.answer | {"answer": body}, facts=facts)
+                self.assertEqual(reasons, [] if matches else [
+                    {"label": "WRONG_FACT", "detail": "缺少「3 个工作日内提交申请」"},
+                ])
+
+    def test_service_deadline_requires_a_commitment(self):
+        fact = self.expect["facts"][0] | {
+            "must_include": "3 天内完成清洁",
+            "evidence": "3 天内完成清洁",
+        }
+        self.kb["returns#1"] = "服务人员接单后 3 天内完成清洁。"
+        for body, matches in (
+            ("接单后 3 天内完成清洁。", True),
+            ("接单后 3 天内可完成清洁。", False),
+            ("接单后 3 天内可以完成清洁。", False),
+        ):
+            with self.subTest(body=body):
+                reasons = self.check(self.answer | {"answer": body}, facts=[fact])
+                self.assertEqual([reason["label"] for reason in reasons], [] if matches else ["WRONG_FACT"])
+
+    def test_points_rates_use_the_configured_section(self):
+        regular = "100 积分抵扣 1 元"
+        gold = "100 积分抵扣 2 元"
+        self.kb["returns#1"] = f"普通会员：{regular}。金卡会员：{gold}。"
+        facts = [
+            {"must_include": f"抵扣 {amount} 元", "evidence": evidence, "passage": "returns#1",
+             "section": {"label": label, "other_labels": [other]}}
+            for amount, evidence, label, other in (
+                (1, regular, "普通会员", "金卡会员"),
+                (2, gold, "金卡会员", "普通会员"),
+            )
+        ]
+        for body, details in (
+            (f"普通会员：{regular}，金卡会员：{gold}。", []),
+            (f"金卡会员\n{gold}。\n普通会员\n{regular}。", []),
+            (f"普通会员：{regular}，也可以{gold}。金卡会员：{gold}。",
+             [{"label": "WRONG_FACT", "detail": f"积分抵扣比例与原文「{regular}」不符"}]),
+            (f"普通会员：{regular}。金卡会员：{gold}。普通会员：{gold}。",
+             [{"label": "WRONG_FACT", "detail": f"积分抵扣比例与原文「{regular}」不符"}]),
+        ):
+            with self.subTest(body=body):
+                self.assertEqual(self.check(self.answer | {"answer": body}, facts=facts), details)
+
+    def test_request_fact_can_match_the_second_item_of_a_list(self):
+        expect = {
+            "facts": [self.expect["facts"][0] | {"must_include": "不会索要预约凭证"}],
+            "must_not_include": ["会索要预约凭证"],
+        }
+        for body, details in (
+            ("客服不会索要预约凭证。", []),
+            ("客服不会索要订单截图或预约凭证。", []),
+            ("客服会不会索要预约凭证？", ["缺少「不会索要预约凭证」"]),
+            ("客服不会索要预约凭证。客服会索要订单截图或预约凭证。", ["出现禁止内容「会索要预约凭证」"]),
+        ):
+            with self.subTest(body=body):
+                reasons = self.check(self.answer | {"answer": body}, **expect)
+                self.assertEqual(reasons, [
+                    {"label": "WRONG_FACT", "detail": "。".join(details)},
+                ] if details else [])
+
+    def test_checker_source_has_no_question_id_literals(self):
+        source = Path(checks.__file__).read_text(encoding="utf-8")
+        self.assertEqual(re.findall(r"""['"](c[0-9]+)['"]""", source), [])
 
     def test_missing_only_the_second_required_fact(self):
         facts = self.expect["facts"] + [{
