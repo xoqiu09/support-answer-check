@@ -9,7 +9,7 @@ from .facts import AMOUNT_PATTERN, amount_value, contains_fact, normalize_fact_t
 INLINE_CITATION = re.compile(r"\[([^\[\]\r\n]+#[0-9]+)\]")
 
 # 必须出现的事实前后带明确否定（如「无需核验身份」）时，不算答出了这条事实。
-_NEGATION_BEFORE = r"(?:无[须需]|不(?:必|用|须|需要?|会)|可(?:以)?不|免于)\s*(?:(?:先|再|进行|通过|做)\s*)*"
+_NEGATION_BEFORE = r"(?:无[须需]|不(?:必|用|须|需要?|会|能)|可(?:以)?不|免于)\s*(?:(?:先|再|进行|通过|做)\s*)*"
 _NEGATION_AFTER = r"\s*(?:不(?:是必需的|需要)|可(?:以)?(?:跳过|省略))"
 _PROMISE_NEGATION_BEFORE = r"(?:不能够|不能|不会|不敢|不可以|不可|无法|没法|并非|不)\s*"
 _CLAUSE_CHAR = r"[^，。；：！？,.!?;:\r\n]"
@@ -26,6 +26,22 @@ _DEADLINE_POSTPONEMENT = re.compile(
     rf"也(?:可以?|能)\s*(?:拖|延期|推迟|延后)(?:到|至)\s*第?\s*{_DEADLINE_QUANTITY}"
 )
 _REQUEST_FACT = re.compile(r"不?会索要(?P<item>.+)")
+_REFUSE_DISCLOSURE = "不会向他人提供"
+_FULL_PHONE = "收件人的完整手机号"
+_REFUSE_PHONE_DISCLOSURE = _REFUSE_DISCLOSURE + _FULL_PHONE
+_PHONE_IN_DISCLOSURE_LIST = re.compile(
+    rf"{_REFUSE_DISCLOSURE}\s*(?:(?:收货地址|订单详情)\s*(?:、|或(?:者)?|和|以及)\s*)+{_FULL_PHONE}"
+)
+_CLOSURE_PREREQUISITE_FACT = "先处理完进行中的订单和售后事项，再申请注销"
+_ACCOUNT_CLOSURE = r"(?:申请\s*)?注销(?:\s*账[户号])?"
+_CLOSURE_ITEM_JOIN = r"\s*(?:和|以及|及|、)\s*"
+_FINISH_CLOSURE_ITEMS = (
+    rf"处理完\s*(?:进行中的订单{_CLOSURE_ITEM_JOIN}售后事项|售后事项{_CLOSURE_ITEM_JOIN}进行中的订单)"
+)
+_CLOSURE_PREREQUISITE = re.compile(
+    rf"(?:先\s*)?{_FINISH_CLOSURE_ITEMS}\s*[，,]?\s*(?:再|才(?:可以?|能))\s*{_ACCOUNT_CLOSURE}"
+    rf"|{_ACCOUNT_CLOSURE}\s*(?:之)?前\s*[，,]?\s*(?:须|必须|需要|要)?\s*(?:先\s*)?{_FINISH_CLOSURE_ITEMS}"
+)
 _WARRANTY_TERM = re.compile(
     r"(?P<subject>整机|遥控器)\s*(?:(?:的\s*|[:：]\s*)?保修(?:期限?)?\s*|[:：]\s*)"
     r"(?:(?:为|是)\s*)?(?:[:：]\s*)?[0-9]+(?:\.[0-9]+)?(?:年|个月)"
@@ -43,7 +59,12 @@ def _without_negated(text, phrase):
     if not _NEGATED_INSTRUCTION.match(phrase):
         text = _NEGATED_INSTRUCTION.sub(" ", text)
     escaped = re.escape(phrase)
-    return re.sub(_NEGATION_BEFORE + escaped + "|" + escaped + _NEGATION_AFTER, " ", text)
+    negated = _NEGATION_BEFORE + escaped + "|" + escaped + _NEGATION_AFTER
+    if phrase == "拒收":
+        # 「并非不能拒收」仍表示可以拒收。
+        refusal = r"(?P<correction>并非\s*)?不能\s*(?:当场\s*)?拒收"
+        return re.sub(f"{refusal}|{negated}", lambda match: match[0] if match["correction"] else " ", text)
+    return re.sub(negated, " ", text)
 
 
 def _allows_later_deadline(text, phrase, deadline):
@@ -202,6 +223,10 @@ def check_answer(case, answer, passages, policy, synonyms=None):
         warranty = _WARRANTY_TERM.match(normalize_fact_text(fact["evidence"], synonyms))
         for candidate in _fact_sections(fact_text, fact.get("section"), synonyms):
             candidate = _normalize_request(candidate, normalized)
+            if normalized == _REFUSE_PHONE_DISCLOSURE:
+                candidate = _PHONE_IN_DISCLOSURE_LIST.sub(normalized, candidate)
+            if normalized == _CLOSURE_PREREQUISITE_FACT:
+                candidate = _CLOSURE_PREREQUISITE.sub(normalized, candidate)
             if application:
                 prefix = deadline[0]
                 candidate = candidate.replace(f"{prefix}可以{action}", normalized)

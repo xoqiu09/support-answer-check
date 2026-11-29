@@ -18,7 +18,12 @@ _NUMBER = (
     rf"(?:[0-9]+(?:[,，][0-9]{{3}})+|[{_NUMBER_CHARS}]+)"
     rf"(?:{_SPACE}[.点點]{_SPACE}[{_NUMBER_CHARS}]+)*"
 )
+_CALENDAR_DAY = (
+    rf"(?:每(?:个)?|[{_NUMBER_CHARS}]+{_SPACE})月{_SPACE}(?:的{_SPACE})?"
+    rf"[{_NUMBER_CHARS}]+{_SPACE}日"
+)
 _QUANTITY = re.compile(
+    rf"(?P<calendar_day>{_CALENDAR_DAY})|"
     r"(?:(?<![0-9.\-－−])[ \t\u3000]+)?"
     rf"(?P<number>{_NUMBER}){_SPACE}(?P<unit>{_UNITS})"
 )
@@ -90,6 +95,8 @@ def amount_value(match):
 def normalize_numbers(text):
     """Use ASCII numbers and consistent units for supported quantities."""
     def normalize_quantity(match):
+        if match["calendar_day"]:
+            return match[0]
         number, unit = match.group("number", "unit")
         if re.fullmatch(rf"[{_CHINESE_NUMERALS}]+", number):
             integer = _chinese_integer(number)
