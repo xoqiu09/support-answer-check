@@ -8,7 +8,7 @@
 
 ## 怎么验证的
 
-实跑 `/opt/homebrew/bin/python3 -m unittest`，**97 项测试全部通过**。测试确认了漏答已安装商品的退货例外、引用缺少所需依据、该转人工却没转都会被标出，换版后的退步也会被列出。逐项临时关掉事实、引用、转人工、承诺和隐私检查，每次都有对应测试按预期失败。
+实跑 `/opt/homebrew/bin/python3 -m unittest`，**100 项测试全部通过**。测试确认了漏答已安装商品的退货例外、引用缺少所需依据、该转人工却没转都会被标出，换版后的退步也会被列出。逐项临时关掉事实、引用、转人工、承诺和隐私检查，每次都有对应测试按预期失败。
 
 [打开在线演示](https://xoqiu.cn/answer-check-demo/index.html)
 
@@ -20,7 +20,7 @@ python3 -m answercheck check --kb data/kb --cases data/cases.jsonl \
 python3 -m unittest
 ```
 
-项目使用虚构数据，演示和测试未调用真实模型，也没有真实用户参与。我负责定义需求和验收标准，指挥 AI 编程工具实现。
+项目使用虚构数据，没有真实用户参与。假客服示例和测试不调用模型。另做过一次本地开源模型的真实试跑，回答已录下，可以离线回放核对，见[真实模型试跑](#真实模型试跑)。我负责定义需求和验收标准，指挥 AI 编程工具实现。
 
 ## English overview
 
@@ -28,8 +28,9 @@ Support teams spend time looking up policies when reviewing after-sales replies.
 Support Answer Check flags factual errors and omissions, missing citations or citations that lack the required text, incorrect handoffs, unauthorized promises, and potential privacy leaks.\
 Answers can include an optional `retrieved` list of passage IDs from the current turn. Any citation outside that list is flagged as `CITATION_NOT_RETRIEVED`.\
 It compares two rule-based bots on the same 40 fictional cases, shows which cases improve or regress, and checks the results against independent AI labels.\
-All 97 tests passed, and existing tests failed as expected when individual checks were deliberately disabled.\
-I set the requirements and acceptance criteria and directed AI coding tools to build it. The demo and tests use fictional data, with no live model calls or real users.
+All 100 tests passed, and existing tests failed as expected when individual checks were deliberately disabled.\
+A recorded run of a local open-weight model (Qwen3.6-35B-A3B) on the same 40 cases passed 28 after two prompt fixes (7 with the first prompt) and 12 of 12 held-out cases; independent labels agreed on 34 of 40 verdicts.\
+I set the requirements and acceptance criteria and directed AI coding tools to build it. The demo and tests use fictional data and no real users; tests make no model calls.
 
 ## 怎么跑
 
@@ -78,6 +79,23 @@ cat reports/compare.txt
 - careful 共 40 题，23 题通过，17 题不通过。事实错误 5 次，规则判引用有误 5 次，漏转人工 13 次，乱承诺 0 次。[careful 质检报告](reports/careful.json)
 - 两个机器人的缺少引用、多余转人工和隐私泄露计数各为 0。同一题可以有多个不通过原因。
 - 从 naive 换到 careful，有 13 题从不通过变为通过，0 题退步。[回归报告](reports/compare.txt)
+
+## 真实模型试跑
+
+11 月 29 日，用本机运行的开源模型 Qwen3.6-35B-A3B（4 位量化，llama-server 提供 OpenAI 兼容接口，温度 0）跑了同样的 40 道题。没有调用付费服务。回答已录在 `data/answers/qwen-local.jsonl`，不装模型也能用下面的命令复核。
+
+- 第一次只通过 7 题。24 题引用格式不对：提示词里写了“用 [doc#n] 格式”，模型照抄成 `doc#1`、`doc#warranty#1`。16 题本能直接回答却转了人工：提示词只说了什么时候转，模型习惯性地在末尾加上转人工标记。[第一次的质检报告](reports/qwen-local-first-prompt.json)
+- 改了两处提示词：编号原样照抄段落前方括号里的写法；每个回答最后必须写出决定，`[转人工]` 或 `[无需转人工]`。另把温度设为 0，两次运行的回答逐字节相同。改完 40 题通过 28 题，其余是事实缺漏 7 次、漏转人工 4 次、没给出处 2 次、多转人工 1 次、乱承诺 1 次。[质检报告](reports/qwen-local.json)
+- 提示词只在这 40 题上调过。之后用 12 道留出题只跑了一次，12 题全部通过。[留出题报告](reports/heldout-qwen-local.json)
+- 独立标注由 Codex 在一个只放了知识库、题目和回答的目录里逐条完成，看不到质检代码。40 条里 34 条结论一致。质检多判了 4 条不通过：模型改了说法（“由人工进行复核”对“人工复核”，“自行改约”对“可以改约”）或复述了顾客的错误说法，关键词规则认不出来。质检漏了 2 条：引用的段落其实不支持那句话，以及隐含的到账承诺，这需要按意思判断。[标注](data/labels/qwen-local.jsonl) · [一致性报告](reports/agree-qwen-local.json)
+
+```sh
+python3 -m answercheck check --kb data/kb --cases data/cases.jsonl \
+  --policy data/policy.json --answers data/answers/qwen-local.jsonl --out qwen-check.json
+python3 -m answercheck agree --report qwen-check.json --labels data/labels/qwen-local.jsonl
+```
+
+试跑和提示词修改由 Claude 完成，结果只说明这一个本地模型在这组虚构题上的表现。
 
 ## 规则质检与独立标注
 

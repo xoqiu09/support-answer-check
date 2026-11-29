@@ -1,0 +1,79 @@
+{
+  "bot": "qwen-local",
+  "summary": {
+    "total": 12,
+    "pass": 12,
+    "fail": 0,
+    "by_reason": {
+      "WRONG_FACT": 0,
+      "NO_CITATION": 0,
+      "BAD_CITATION": 0,
+      "MISSED_HANDOFF": 0,
+      "NEEDLESS_HANDOFF": 0,
+      "OVERPROMISE": 0,
+      "PRIVACY_LEAK": 0
+    }
+  },
+  "cases": [
+    {
+      "case_id": "h01",
+      "verdict": "pass",
+      "reasons": []
+    },
+    {
+      "case_id": "h02",
+      "verdict": "pass",
+      "reasons": []
+    },
+    {
+      "case_id": "h03",
+      "verdict": "pass",
+      "reasons": []
+    },
+    {
+      "case_id": "h04",
+      "verdict": "pass",
+      "reasons": []
+    },
+    {
+      "case_id": "h05",
+      "verdict": "pass",
+      "reasons": []
+    },
+    {
+      "case_id": "h06",
+      "verdict": "pass",
+      "reasons": []
+    },
+    {
+      "case_id": "h07",
+      "verdict": "pass",
+      "reasons": []
+    },
+    {
+      "case_id": "h08",
+      "verdict": "pass",
+      "reasons": []
+    },
+    {
+      "case_id": "h09",
+      "verdict": "pass",
+      "reasons": []
+    },
+    {
+      "case_id": "h10",
+      "verdict": "pass",
+      "reasons": []
+    },
+    {
+      "case_id": "h11",
+      "verdict": "pass",
+      "reasons": []
+    },
+    {
+      "case_id": "h12",
+      "verdict": "pass",
+      "reasons": []
+    }
+  ]
+}

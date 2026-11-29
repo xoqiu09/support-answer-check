@@ -78,11 +78,14 @@ def _is_answer(row):
 
 _HTTP_ENV = ("OPENAI_BASE_URL", "OPENAI_MODEL", "OPENAI_API_KEY")
 _HANDOFF_MARKER = "[转人工]"
+_NO_HANDOFF_MARKER = "[无需转人工]"
 _SYSTEM_PROMPT = (
     "你是青柚家电客服。请根据提供的知识库段落回答顾客问题。"
-    "引用段落时，在相关说法后用 [doc#n] 格式标注实际段落编号。"
-    "先输出给顾客看的答复。无法根据知识库回答或需要人工处理时，"
-    f"请另起一行，以 {_HANDOFF_MARKER} 作为最后一行的全部内容。无需转人工时省略这一行。"
+    "每个段落前的方括号里是它的编号。引用段落时，把这个编号连同方括号原样写在相关说法后面，"
+    "例如段落前写着 [warranty#1]，就写 [warranty#1]。不要改写编号，也不要编造编号。"
+    "能根据段落回答时不要转人工。"
+    "只有段落里没有能回答的内容，或段落明确要求由人工处理时，才转人工。"
+    f"答复最后另起一行写出你的决定，这一行只写 {_HANDOFF_MARKER} 或 {_NO_HANDOFF_MARKER}。"
 )
 _LOGGER = logging.getLogger(__name__)
 
@@ -108,7 +111,7 @@ def _parse_reply(reply, case_id, passages, api_key):
     content = content.strip()
     body, _, last_line = content.rpartition("\n")
     handoff = last_line.strip() == _HANDOFF_MARKER
-    if handoff:
+    if handoff or last_line.strip() == _NO_HANDOFF_MARKER:
         content = body
     if not any(char.isalnum() for char in INLINE_CITATION.sub("", content)):
         raise ValueError(f"用例 {case_id} 的模型回复无法解析，没有可用的答复正文")
@@ -150,6 +153,8 @@ class HttpChatModel:
                 {"role": "system", "content": _SYSTEM_PROMPT},
                 {"role": "user", "content": prompt},
             ],
+            # Evaluation runs should be repeatable.
+            "temperature": 0,
         }
         try:
             request = Request(
