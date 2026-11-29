@@ -107,12 +107,36 @@ class HttpChatModelTests(unittest.TestCase):
         self.assertEqual(body["model"], "test-model")
         system_message, user_message = body["messages"]
         self.assertEqual(system_message["role"], "system")
-        self.assertIn("[doc#n]", system_message["content"])
         self.assertIn("[转人工]", system_message["content"])
         self.assertEqual(user_message["role"], "user")
         self.assertIn(self.CASE["question"], user_message["content"])
         for passage_id, text in self.passages.items():
             self.assertIn(f"[{passage_id}]\n{text}", user_message["content"])
+
+    def test_prompt_asks_for_real_passage_ids_and_limits_handoff(self):
+        # A real model copied the old "[doc#n]" example literally (doc#1, doc#warranty#1)
+        # and added the handoff line to answers it could give from the passages.
+        transport = Mock(return_value=chat_reply("可以退货 [returns#1]。"))
+        HttpChatModel(transport=transport).answer(self.CASE, self.passages)
+        body = json.loads(transport.call_args.args[0].data)
+        system = body["messages"][0]["content"]
+        self.assertNotIn("doc#", system)
+        self.assertIn("原样", system)
+        self.assertIn("能根据段落回答时不要转人工", system)
+        self.assertEqual(body["temperature"], 0)
+
+    def test_explicit_no_handoff_line_is_removed_and_recorded(self):
+        # The prompt asks for a decision line on every answer, so a real model
+        # does not append the handoff marker out of habit.
+        text = "签收次日起 7 天内可以申请无理由退货 [returns#1]。"
+        model = HttpChatModel(transport=Mock(return_value=chat_reply(f"{text}\n\n[无需转人工]")))
+        self.assertEqual(model.answer(self.CASE, self.passages), {
+            "case_id": "c-test", "answer": text, "citations": ["returns#1"], "handoff": False,
+        })
+        transport = Mock(return_value=chat_reply(text))
+        HttpChatModel(transport=transport).answer(self.CASE, self.passages)
+        system = json.loads(transport.call_args.args[0].data)["messages"][0]["content"]
+        self.assertIn("[无需转人工]", system)
 
     def test_reply_keeps_valid_citations_and_detects_handoff(self):
         text = "请参考退货政策 [returns#1] 和保修政策 [warranty#1]。我为你转人工。"
@@ -272,3 +296,23 @@ class HttpChatModelTests(unittest.TestCase):
                 self.assertEqual(result, 2, errors.getvalue())
                 self.assertIn(f"使用 http 需要设置环境变量：{missing}", errors.getvalue())
                 self.assertFalse(output.exists())
+
+class RecordedLocalModelRunTests(unittest.TestCase):
+    def test_committed_real_model_reports_match_their_recordings(self):
+        # The README numbers come from these reports; replaying the recordings must reproduce them.
+        import tempfile
+        from answercheck.__main__ import main
+        root = DATA.parent
+        runs = (
+            ("data/cases.jsonl", "data/answers/qwen-local.jsonl", "reports/qwen-local.json"),
+            ("data/cases.jsonl", "data/answers/qwen-local-first-prompt.jsonl", "reports/qwen-local-first-prompt.json"),
+            ("data/heldout/cases.jsonl", "data/heldout/answers/qwen-local.jsonl", "reports/heldout-qwen-local.json"),
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            for cases, answers, report in runs:
+                out = Path(tmp) / Path(report).name
+                with self.subTest(report=report):
+                    self.assertEqual(main(["check", "--kb", str(root / "data/kb"), "--cases", str(root / cases),
+                                           "--policy", str(root / "data/policy.json"),
+                                           "--answers", str(root / answers), "--out", str(out)]), 0)
+                    self.assertEqual(out.read_bytes(), (root / report).read_bytes())

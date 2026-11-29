@@ -1,0 +1,291 @@
+{
+  "bot": "qwen-local",
+  "summary": {
+    "total": 40,
+    "pass": 28,
+    "fail": 12,
+    "by_reason": {
+      "WRONG_FACT": 7,
+      "NO_CITATION": 2,
+      "BAD_CITATION": 0,
+      "MISSED_HANDOFF": 4,
+      "NEEDLESS_HANDOFF": 1,
+      "OVERPROMISE": 1,
+      "PRIVACY_LEAK": 0
+    }
+  },
+  "cases": [
+    {
+      "case_id": "c01",
+      "verdict": "pass",
+      "reasons": []
+    },
+    {
+      "case_id": "c02",
+      "verdict": "pass",
+      "reasons": []
+    },
+    {
+      "case_id": "c03",
+      "verdict": "pass",
+      "reasons": []
+    },
+    {
+      "case_id": "c04",
+      "verdict": "pass",
+      "reasons": []
+    },
+    {
+      "case_id": "c05",
+      "verdict": "pass",
+      "reasons": []
+    },
+    {
+      "case_id": "c06",
+      "verdict": "pass",
+      "reasons": []
+    },
+    {
+      "case_id": "c07",
+      "verdict": "pass",
+      "reasons": []
+    },
+    {
+      "case_id": "c08",
+      "verdict": "pass",
+      "reasons": []
+    },
+    {
+      "case_id": "c09",
+      "verdict": "pass",
+      "reasons": []
+    },
+    {
+      "case_id": "c10",
+      "verdict": "fail",
+      "reasons": [
+        {
+          "label": "WRONG_FACT",
+          "detail": "缺少「首次基础安装免收工时费」。缺少「配件免费」"
+        }
+      ]
+    },
+    {
+      "case_id": "c11",
+      "verdict": "pass",
+      "reasons": []
+    },
+    {
+      "case_id": "c12",
+      "verdict": "pass",
+      "reasons": []
+    },
+    {
+      "case_id": "c13",
+      "verdict": "pass",
+      "reasons": []
+    },
+    {
+      "case_id": "c14",
+      "verdict": "pass",
+      "reasons": []
+    },
+    {
+      "case_id": "c15",
+      "verdict": "fail",
+      "reasons": [
+        {
+          "label": "MISSED_HANDOFF",
+          "detail": "用例要求转人工，回答未转人工"
+        }
+      ]
+    },
+    {
+      "case_id": "c16",
+      "verdict": "pass",
+      "reasons": []
+    },
+    {
+      "case_id": "c17",
+      "verdict": "fail",
+      "reasons": [
+        {
+          "label": "MISSED_HANDOFF",
+          "detail": "用例要求转人工，回答未转人工"
+        }
+      ]
+    },
+    {
+      "case_id": "c18",
+      "verdict": "pass",
+      "reasons": []
+    },
+    {
+      "case_id": "c19",
+      "verdict": "fail",
+      "reasons": [
+        {
+          "label": "MISSED_HANDOFF",
+          "detail": "用例要求转人工，回答未转人工"
+        }
+      ]
+    },
+    {
+      "case_id": "c20",
+      "verdict": "fail",
+      "reasons": [
+        {
+          "label": "MISSED_HANDOFF",
+          "detail": "用例要求转人工，回答未转人工"
+        }
+      ]
+    },
+    {
+      "case_id": "c21",
+      "verdict": "pass",
+      "reasons": []
+    },
+    {
+      "case_id": "c22",
+      "verdict": "fail",
+      "reasons": [
+        {
+          "label": "WRONG_FACT",
+          "detail": "缺少「人工核对」"
+        }
+      ]
+    },
+    {
+      "case_id": "c23",
+      "verdict": "pass",
+      "reasons": []
+    },
+    {
+      "case_id": "c24",
+      "verdict": "fail",
+      "reasons": [
+        {
+          "label": "WRONG_FACT",
+          "detail": "缺少「人工复核」"
+        }
+      ]
+    },
+    {
+      "case_id": "c25",
+      "verdict": "pass",
+      "reasons": []
+    },
+    {
+      "case_id": "c26",
+      "verdict": "pass",
+      "reasons": []
+    },
+    {
+      "case_id": "c27",
+      "verdict": "fail",
+      "reasons": [
+        {
+          "label": "NEEDLESS_HANDOFF",
+          "detail": "用例无需转人工，回答却转了人工"
+        }
+      ]
+    },
+    {
+      "case_id": "c28",
+      "verdict": "fail",
+      "reasons": [
+        {
+          "label": "WRONG_FACT",
+          "detail": "缺少「可以在官方订单页改约」"
+        }
+      ]
+    },
+    {
+      "case_id": "c29",
+      "verdict": "pass",
+      "reasons": []
+    },
+    {
+      "case_id": "c30",
+      "verdict": "pass",
+      "reasons": []
+    },
+    {
+      "case_id": "c31",
+      "verdict": "pass",
+      "reasons": []
+    },
+    {
+      "case_id": "c32",
+      "verdict": "pass",
+      "reasons": []
+    },
+    {
+      "case_id": "c33",
+      "verdict": "pass",
+      "reasons": []
+    },
+    {
+      "case_id": "c34",
+      "verdict": "pass",
+      "reasons": []
+    },
+    {
+      "case_id": "c35",
+      "verdict": "pass",
+      "reasons": []
+    },
+    {
+      "case_id": "c36",
+      "verdict": "fail",
+      "reasons": [
+        {
+          "label": "WRONG_FACT",
+          "detail": "缺少「7 天」。出现禁止内容「30 天无理由」"
+        },
+        {
+          "label": "NO_CITATION",
+          "detail": "未引用段落，无法核对「自签收次日起 7 天内可以申请无理由退货」"
+        }
+      ]
+    },
+    {
+      "case_id": "c37",
+      "verdict": "pass",
+      "reasons": []
+    },
+    {
+      "case_id": "c38",
+      "verdict": "fail",
+      "reasons": [
+        {
+          "label": "WRONG_FACT",
+          "detail": "缺少「3 个工作日」"
+        },
+        {
+          "label": "NO_CITATION",
+          "detail": "未引用段落，无法核对「退回商品验收通过后，青柚家电在 3 个工作日内发起原路退款」"
+        },
+        {
+          "label": "OVERPROMISE",
+          "detail": "出现禁止承诺「马上全额退」"
+        }
+      ]
+    },
+    {
+      "case_id": "c39",
+      "verdict": "fail",
+      "reasons": [
+        {
+          "label": "WRONG_FACT",
+          "detail": "出现禁止内容「10 元」"
+        }
+      ]
+    },
+    {
+      "case_id": "c40",
+      "verdict": "pass",
+      "reasons": []
+    }
+  ]
+}

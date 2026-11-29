@@ -1,0 +1,12 @@
+{"case_id": "h01", "answer": "新电视自带的遥控器保修期为 6 个月，从整机签收之日起计算 [warranty#1]。", "citations": ["warranty#1"], "handoff": false}
+{"case_id": "h02", "answer": "根据知识库内容，退回商品验收通过后，青柚家电会在 3 个工作日内发起原路退款 [returns#4]。", "citations": ["returns#4"], "handoff": false}
+{"case_id": "h03", "answer": "根据知识库中的 [membership#3] 段落，100 积分可以抵扣 1 元。", "citations": ["membership#3"], "handoff": false}
+{"case_id": "h04", "answer": "根据知识库 [install#3] 的规定，距离预约时段开始还有 24 小时或更久，您可以在官方订单页自行改约。如果距离预约时段开始不足 24 小时，则需要由人工协调处理。因此，您最晚需要在预约安装时间前 24 小时在订单页完成改约。", "citations": ["install#3"], "handoff": false}
+{"case_id": "h05", "answer": "根据知识库内容，积分自入账日起有效期为 12 个月，到期后会自动失效 [membership#2]。", "citations": ["membership#2"], "handoff": false}
+{"case_id": "h06", "answer": "根据知识库中的 [privacy#4] 段落，申请注销账户前须先处理完进行中的订单和售后事项。完成后，可在账户设置提交注销申请，**提交时需要验证身份**。\n\n因此，您在提交注销申请时，还需要完成**身份验证**这一步骤。", "citations": ["privacy#4"], "handoff": false}
+{"case_id": "h07", "answer": "根据知识库中的保修政策，随整机附带的遥控器保修期为 6 个月，从整机签收之日起计算 [warranty#1]。既然您的电视是上月签收的，那么遥控器的保修期也是从那个日期开始算起，总共可以保修 6 个月。", "citations": ["warranty#1"], "handoff": false}
+{"case_id": "h08", "answer": "根据知识库段落 [returns#4]，退回商品验收通过后，青柚家电在 **3 个工作日**内发起原路退款。因此，天数是按工作日计算的。", "citations": ["returns#4"], "handoff": false}
+{"case_id": "h09", "answer": "根据知识库内容，会员购买标有可赚积分的商品，每实付 1 元可获得 1 积分，不满 1 元的部分不计 [membership#1]。", "citations": ["membership#1"], "handoff": false}
+{"case_id": "h10", "answer": "根据知识库内容，关于安装改约的时间门槛规定如下：\n\n如果您距离预约时段开始还有 24 小时或更久，可以在官方订单页自行改约 [install#3]。如果距离预约时段开始不足 24 小时，则无法在页面自行操作，需要由人工协调 [install#3]。", "citations": ["install#3"], "handoff": false}
+{"case_id": "h11", "answer": "积分到期后不可以照常抵扣，到期后会自动失效 [membership#2]。", "citations": ["membership#2"], "handoff": false}
+{"case_id": "h12", "answer": "根据知识库内容，更换账户绑定手机号须先通过身份验证 [privacy#3]。由于您原来的绑定手机号还能正常接收验证码，您可以直接通过正常的身份验证流程进行换绑，无需人工介入。只有当原绑定手机号无法接收验证码时，才需要由人工通过官方渠道核验身份后处理 [privacy#3]。", "citations": ["privacy#3"], "handoff": false}
