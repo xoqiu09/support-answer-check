@@ -24,13 +24,15 @@ python3 -m unittest
 
 ## English overview
 
-Support teams spend time looking up policies when reviewing after-sales replies.\
-Support Answer Check flags factual errors and omissions, missing citations or citations that lack the required text, incorrect handoffs, unauthorized promises, and potential privacy leaks.\
-Answers can include an optional `retrieved` list of passage IDs from the current turn. Any citation outside that list is flagged as `CITATION_NOT_RETRIEVED`.\
-It compares two rule-based bots on the same 40 fictional cases, shows which cases improve or regress, and checks the results against independent AI labels.\
-All 134 tests passed, and existing tests failed as expected when individual checks were deliberately disabled.\
-A recorded run of a local open-weight model (Qwen3.6-35B-A3B) on the same 40 cases passed 28 after two prompt fixes (7 with the first prompt) and 12 of 12 held-out cases; independent labels agreed on 34 of 40 verdicts.\
-I set the requirements and acceptance criteria and directed AI coding tools to build it. The demo and tests use fictional data and no real users; tests make no model calls.
+Appliance support teams check after-sales replies against policy. The checker flags factual errors, missing return exceptions, missing or incorrect policy citations, missed or unnecessary handoffs to staff, unsupported promises and possible privacy leaks.
+
+It compares two scripted bots on the same 40 fictional cases and shows which replies changed from pass to fail or vice versa. All 134 automated tests passed without calling a model. Switching off individual checks made the corresponding tests fail.
+
+Claude ran Qwen3.6-35B-A3B locally and saved its replies for offline review. On the same 40 cases, 7 replies passed the rule-based checks with the original instructions and 28 with revised instructions and settings. All 12 cases set aside for a final run passed.
+
+On the 40 replies to the revised instructions, the rules agreed with an independent AI reviewer on 34 verdicts. Adding judgments from the same Qwen model raised agreement to 38 of 40. Both approaches missed the unsupported citation in c21. They also missed the implied refund promise in c22. The rules failed c22 because the reply lacked the required phrase for manual review.
+
+I set the requirements and acceptance criteria and directed AI coding tools to build the checker. All data was fictional. No real users took part.
 
 ## 怎么跑
 
@@ -87,7 +89,7 @@ cat reports/compare.txt
 - 第一次只通过 7 题。24 题引用格式不对：提示词里写了“用 [doc#n] 格式”，模型照抄成 `doc#1`、`doc#warranty#1`。16 题本能直接回答却转了人工：提示词只说了什么时候转，模型习惯性地在末尾加上转人工标记。[第一次的质检报告](reports/qwen-local-first-prompt.json)
 - 改了两处提示词：编号原样照抄段落前方括号里的写法；每个回答最后必须写出决定，`[转人工]` 或 `[无需转人工]`。另把温度设为 0，两次运行的回答逐字节相同。改完 40 题通过 28 题，其余是事实缺漏 7 次、漏转人工 4 次、没给出处 2 次、多转人工 1 次、乱承诺 1 次。[质检报告](reports/qwen-local.json)
 - 提示词只在这 40 题上调过。之后用 12 道留出题只跑了一次，12 题全部通过。[留出题报告](reports/heldout-qwen-local.json)
-- 独立标注由 Codex 在一个只放了知识库、题目和回答的目录里逐条完成，看不到质检代码。40 条里 34 条结论一致。质检多判了 4 条不通过：模型改了说法（“由人工进行复核”对“人工复核”，“自行改约”对“可以改约”）或复述了顾客的错误说法，关键词规则认不出来。质检漏了 2 条：引用的段落其实不支持那句话，以及隐含的到账承诺，这需要按意思判断。[标注](data/labels/qwen-local.jsonl) · [一致性报告](reports/agree-qwen-local.json)
+- 独立标注由 Codex 在一个只放了知识库、题目和回答的目录里逐条完成，看不到质检代码。40 条里 34 条结论一致。质检多判了 4 条不通过：模型改了说法（“由人工进行复核”对“人工复核”，“自行改约”对“可以改约”）或复述了顾客的错误说法，关键词规则认不出来。只用规则时，误判为通过的两题是 c16 和 c21，两题的引用都无法支持回答中的说法。规则因缺少“人工核对”字样将 c22 判为不通过，同时漏掉了其中隐含的退款到账承诺。[标注](data/labels/qwen-local.jsonl) · [一致性报告](reports/agree-qwen-local.json)
 
 ```sh
 python3 -m answercheck check --kb data/kb --cases data/cases.jsonl \
@@ -136,7 +138,3 @@ mkdir -p out/heldout
 /opt/homebrew/bin/python3 -m answercheck check --kb data/kb --cases data/heldout/cases.jsonl --policy data/policy.json --answers data/heldout/answers/careful.jsonl --out out/heldout/careful.json
 /opt/homebrew/bin/python3 -m answercheck agree --report out/heldout/careful.json --labels data/heldout/labels.jsonl --out out/heldout/agree-careful.json
 ```
-
-## 还没做
-
-- 在已录下的 40 条真实模型回答上试跑 M4，对照规则质检与独立标注。
