@@ -20,6 +20,8 @@ python3 -m answercheck check --kb data/kb --cases data/cases.jsonl \
 python3 -m unittest
 ```
 
+第一条命令成功时无终端输出。打开 `answer-check-report.json`，开头的 `summary` 会显示 40 题中 23 题通过、17 题不通过。
+
 项目使用虚构数据，没有真实用户参与。假客服示例和测试不调用模型。另做过一次本地开源模型的真实试跑，回答已录下，可以离线回放核对，见[真实模型试跑](#真实模型试跑)。我负责定义需求和验收标准，指挥 AI 编程工具实现。
 
 ## English overview
@@ -97,6 +99,8 @@ python3 -m answercheck check --kb data/kb --cases data/cases.jsonl \
 python3 -m answercheck agree --report qwen-check.json --labels data/labels/qwen-local.jsonl
 ```
 
+在 `agree` 的输出里，`confusion` 下的 `both_pass` 是双方都判通过的题数，`both_fail` 是双方都判不通过的题数。两项相加，规则判定与独立标注一致 34/40（26 + 8）。
+
 试跑和提示词修改由 Claude 完成，结果只说明这一个本地模型在这组虚构题上的表现。
 
 接着加了“模型判定”：客观项（有没有出处、转人工、隐私）仍用规则，只让模型判规则判不了的三类——按意思是否答对、引用是否真的支持、有没有隐含承诺。用同一个本地模型判这 40 条回答，和独立标注的结论 40 条里 38 条一致（只用规则是 34 条）；它判不通过的 8 条，标注也都判不通过，原先 4 条误判没有了。仍漏 2 条：引用段落其实不支持那句话、隐含的到账承诺。按原因细看，模型也会给出牵强的理由，比如把“无法为您确认”算成过度承诺。判定模型和回答模型是同一个，盲点可能相同，所以它是第二意见，不是标准答案。判定结果已录下，可离线回放。[模型判定说明](docs/M2.md#m4-模型判定只判按意思才能判断的三类) · [判定后的报告](reports/judged-qwen-local.json) · [一致性报告](reports/agree-judged-qwen-local.json)
@@ -104,7 +108,10 @@ python3 -m answercheck agree --report qwen-check.json --labels data/labels/qwen-
 ```sh
 python3 -m answercheck judge --kb data/kb --cases data/cases.jsonl --policy data/policy.json \
   --answers data/answers/qwen-local.jsonl --replay data/judgements/qwen-local.jsonl --out judged.json
+python3 -m answercheck agree --report judged.json --labels data/labels/qwen-local.jsonl
 ```
+
+这次 `both_pass` 为 30，`both_fail` 为 8，两项相加，模型判定与独立标注一致 38/40。
 
 要按意思核对事实、引用和承诺，并离线对照规则与独立标注，见 [M4 模型判定](docs/M2.md#m4-模型判定只判按意思才能判断的三类)。
 
