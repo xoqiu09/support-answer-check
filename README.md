@@ -8,7 +8,7 @@
 
 ## 怎么验证的
 
-实跑 `/opt/homebrew/bin/python3 -m unittest`，**100 项测试全部通过**。测试确认了漏答已安装商品的退货例外、引用缺少所需依据、该转人工却没转都会被标出，换版后的退步也会被列出。逐项临时关掉事实、引用、转人工、承诺和隐私检查，每次都有对应测试按预期失败。
+实跑 `/opt/homebrew/bin/python3 -m unittest`，**104 项测试全部通过**。测试确认了漏答已安装商品的退货例外、引用缺少所需依据、该转人工却没转都会被标出，换版后的退步也会被列出。逐项临时关掉事实、引用、转人工、承诺和隐私检查，每次都有对应测试按预期失败。
 
 [打开在线演示](https://xoqiu.cn/answer-check-demo/index.html)
 
@@ -28,7 +28,7 @@ Support teams spend time looking up policies when reviewing after-sales replies.
 Support Answer Check flags factual errors and omissions, missing citations or citations that lack the required text, incorrect handoffs, unauthorized promises, and potential privacy leaks.\
 Answers can include an optional `retrieved` list of passage IDs from the current turn. Any citation outside that list is flagged as `CITATION_NOT_RETRIEVED`.\
 It compares two rule-based bots on the same 40 fictional cases, shows which cases improve or regress, and checks the results against independent AI labels.\
-All 100 tests passed, and existing tests failed as expected when individual checks were deliberately disabled.\
+All 104 tests passed, and existing tests failed as expected when individual checks were deliberately disabled.\
 A recorded run of a local open-weight model (Qwen3.6-35B-A3B) on the same 40 cases passed 28 after two prompt fixes (7 with the first prompt) and 12 of 12 held-out cases; independent labels agreed on 34 of 40 verdicts.\
 I set the requirements and acceptance criteria and directed AI coding tools to build it. The demo and tests use fictional data and no real users; tests make no model calls.
 
@@ -105,6 +105,8 @@ python3 -m answercheck agree --report qwen-check.json --labels data/labels/qwen-
 - careful 的 40 题里，双方都判不通过 17 题，都判通过 23 题。仅质检判不通过和仅标注判不通过都为 0。精确率为 1.0，召回率为 1.0。[careful 一致性报告](reports/agree-careful.json)
 
 这里的精确率是质检判不通过的题里，标注也判不通过的比例。召回率是标注判不通过的题里，质检也判不通过的比例。两个数都只描述这组虚构用例的判定。
+
+两套共 80 条回答，独立标注没有发现隐私泄露，因此这批回答无法算出隐私泄露的检出比例。自动测试另用虚构的完整手机号检查能否发现泄露。
 
 careful 的原因标签全部一致。naive 的原因差异从三道题减到一道，40 道题的通过判定维持原样。一致性报告的 `disagreements` 只列双方通过判定不同的题，所以 naive 的列表为空。原因标签的差异计入 `per_reason`。事实匹配会统一常见数字及单位写法，并使用知识库里列出的同义词。例如，「通过身份验证」也能匹配「核验身份」，c33 和 c40 现在只报告漏转人工。[同义词表](data/kb/synonyms.json)
 
