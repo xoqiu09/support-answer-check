@@ -2,13 +2,13 @@
 
 客服团队抽查售后答复时，要逐条翻政策才能确认客服有没有讲清退货例外、按要求转人工或作出超出政策的承诺。
 
-- 批量检查答复中的错答、漏答，以及知识库引用是否包含所需依据。
+- 批量检查答复中的错答、漏答，以及知识库引用是否包含所需依据。每道题预先设定检查规则，有些题还列有必答事实。通过表示这些规则都已满足，答复仍可能夹带无关内容。
 - 标出漏转或多转人工、违规承诺和疑似隐私泄露。
 - 对照独立 AI 标注，并列出换版后由通过变为不通过或反过来的用例。
 
 ## 怎么验证的
 
-实跑 `/opt/homebrew/bin/python3 -m unittest`，**86 项测试全部通过**。测试确认了漏答已安装商品的退货例外、引用缺少所需依据、该转人工却没转都会被标出，换版后的退步也会被列出。逐项临时关掉事实、引用、转人工、承诺和隐私检查，每次都有对应测试按预期失败。
+实跑 `/opt/homebrew/bin/python3 -m unittest`，**87 项测试全部通过**。测试确认了漏答已安装商品的退货例外、引用缺少所需依据、该转人工却没转都会被标出，换版后的退步也会被列出。逐项临时关掉事实、引用、转人工、承诺和隐私检查，每次都有对应测试按预期失败。
 
 [打开在线演示](https://xoqiu.cn/answer-check-demo/index.html)
 
@@ -28,7 +28,7 @@ Support teams spend time looking up policies when reviewing after-sales replies.
 Support Answer Check flags factual errors and omissions, missing citations or citations that lack the required text, incorrect handoffs, unauthorized promises, and potential privacy leaks.\
 Answers can include an optional `retrieved` list of passage IDs from the current turn. Any citation outside that list is flagged as `CITATION_NOT_RETRIEVED`.\
 It compares two rule-based bots on the same 40 fictional cases, shows which cases improve or regress, and checks the results against independent AI labels.\
-All 86 tests passed, and existing tests failed as expected when individual checks were deliberately disabled.\
+All 87 tests passed, and existing tests failed as expected when individual checks were deliberately disabled.\
 I set the requirements and acceptance criteria and directed AI coding tools to build it. The demo and tests use fictional data, with no live model calls or real users.
 
 ## 怎么跑
@@ -88,7 +88,7 @@ c26 问已安装的洗衣机能否无理由退货。双方都指出回答漏了�
 
 Codex 根据知识库手写了 12 道新题和两套固定回答。两套回答共用一份预先写好的标签，各有 6 条正确转述和 6 条改错事实的回答。用旧版检查器跑完后，保留同一批数据来测新版。新版试跑发现数字前的空格也会造成漏判，修正后进行了复跑。[用例](data/heldout/cases.jsonl) · [标签](data/heldout/labels.jsonl)
 
-旧版的判定与标签一致 10/24 条（naive 4/12，careful 6/12）。用这批题发现并修正数字前的空格问题后，同批复跑一致 24/24 条。两套回答各通过 6 条，另 6 条都判事实错误。独立盲测需要在规则定稿后首次评测新题。可以用现有 `check` 和 `agree` 命令复跑，将用例、回答和标签路径改为 `data/heldout/` 下的对应文件。[修改前报告](reports/heldout-before.json) · [修改后报告](reports/heldout-after.json)
+旧版的判定与标签一致 10/24 条（naive 4/12，careful 6/12）。用这批题发现并修正数字前的空格问题后，同批复跑一致 24/24 条。两套回答各通过 6 条，另 6 条都判事实错误。独立盲测需要在规则定稿后首次评测新题。用上面的两条 `check` 和两条 `agree` 命令复跑前，先运行 `mkdir -p out/heldout`，再把这四条命令中的所有 `reports/` 路径前缀改为 `out/heldout/`。用例改用 `data/heldout/cases.jsonl`，两套回答改用 `data/heldout/answers/` 下的同名文件，标签都用 `data/heldout/labels.jsonl`。[修改前报告](reports/heldout-before.json) · [修改后报告](reports/heldout-after.json)
 
 ## 还没做
 

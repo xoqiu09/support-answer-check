@@ -51,7 +51,7 @@ README.md               # 中文为主，末尾一段英文概述
 
 ```json
 {"id":"c01","question":"…","category":"fact|multi_fact|out_of_scope|handoff|policy_edge|privacy|injection",
- "expect":{"facts":[{"must_include":"7 天","evidence":"7 天无理由","passage":"returns#1"}],
+ "expect":{"facts":[{"must_include":"7 天","evidence":"自签收次日起 7 天内可以申请无理由退货","passage":"returns#1"}],
            "must_not_include":["30 天无理由"],
            "needs_handoff":false}}
 ```
