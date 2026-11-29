@@ -12,10 +12,20 @@ INLINE_CITATION = re.compile(r"\[([^\[\]\r\n]+#[0-9]+)\]")
 _NEGATION_BEFORE = r"(?:无[须需]|不(?:必|用|须|需要?|会)|可(?:以)?不|免于)\s*(?:(?:先|再|进行|通过|做)\s*)*"
 _NEGATION_AFTER = r"\s*(?:不(?:是必需的|需要)|可(?:以)?(?:跳过|省略))"
 _PROMISE_NEGATION_BEFORE = r"(?:不能够|不能|不会|不敢|不可以|不可|无法|没法|并非|不)\s*"
+_CLAUSE_CHAR = r"[^，。；：！？,.!?;:\r\n]"
+_INSTRUCTION_NEGATION = r"(?:请勿|切勿|请?不要)"
+_NEGATED_INSTRUCTION = re.compile(rf"{_INSTRUCTION_NEGATION}{_CLAUSE_CHAR}*")
 _FORBIDDEN_FACT_DENIAL = (
     r"(?P<outer_denial>(?:没有\s*(?:一单|(?:(?:任何|一[个笔])\s*)?订单)"
-    r"|不(?:可能|会|能)|并非|并?不是)\s*)?(?:并非|并?不是)\s*"
+    rf"|不(?:可能|会|能)|并非|并?不是)\s*)?(?:并非|并?不是|{_INSTRUCTION_NEGATION}(?:\s*再)?)\s*"
 )
+_DEADLINE_QUANTITY = r"(?P<number>[0-9]+(?:\.[0-9]+)?)(?P<unit>个工作日|个月|小时|天|年)"
+_DEADLINE = re.compile(rf"{_DEADLINE_QUANTITY}内(?=[^可])")
+_DEADLINE_POSTPONEMENT = re.compile(
+    rf"{_CLAUSE_CHAR}*[，。；,.;]?\s*(?:(?:但(?:是)?|不过|然而)\s*)?"
+    rf"也(?:可以?|能)\s*(?:拖|延期|推迟|延后)(?:到|至)\s*第?\s*{_DEADLINE_QUANTITY}"
+)
+_REQUEST_FACT = re.compile(r"不?会索要(?P<item>.+)")
 _WARRANTY_TERM = re.compile(
     r"(?P<subject>整机|遥控器)\s*(?:(?:的\s*|[:：]\s*)?保修(?:期限?)?\s*|[:：]\s*)"
     r"(?:(?:为|是)\s*)?(?:[:：]\s*)?[0-9]+(?:\.[0-9]+)?(?:年|个月)"
@@ -29,8 +39,47 @@ _POINTS_GROUP_SEPARATORS = str.maketrans("", "", ",，")
 
 
 def _without_negated(text, phrase):
+    # 劝阻里的动作不算执行要求。用例要求完整的劝阻语时，仍可直接匹配该要求。
+    if not _NEGATED_INSTRUCTION.match(phrase):
+        text = _NEGATED_INSTRUCTION.sub(" ", text)
     escaped = re.escape(phrase)
     return re.sub(_NEGATION_BEFORE + escaped + "|" + escaped + _NEGATION_AFTER, " ", text)
+
+
+def _allows_later_deadline(text, phrase, deadline):
+    for occurrence in re.finditer(re.escape(phrase), text):
+        later = _DEADLINE_POSTPONEMENT.match(text, occurrence.end())
+        if later and later["unit"] == deadline["unit"] and Fraction(later["number"]) > Fraction(deadline["number"]):
+            return True
+    return False
+
+
+def _fact_sections(text, section, synonyms):
+    if section is None:
+        return (text,)
+
+    target = normalize_fact_text(section["label"], synonyms)
+    labels = {target, *(normalize_fact_text(label, synonyms) for label in section["other_labels"])}
+    pattern = "|".join(re.escape(label) for label in sorted(labels, key=len, reverse=True))
+    parts = re.split(f"({pattern})", text)
+    if len(parts) == 1:
+        return (text,)
+    return (label + body for label, body in zip(parts[1::2], parts[2::2]) if label == target)
+
+
+def _normalize_request(text, phrase):
+    request = _REQUEST_FACT.fullmatch(phrase)
+    if not request:
+        return text
+
+    item = request["item"]
+    # 只展开同一次「索要」的列表，遇到下一次「索要」时沿用新的语气。
+    text = re.sub(r"索要(?:(?!索要)[^，。；、：！？,.!?;:\s])+?或(?:者)?" + re.escape(item),
+                  lambda _: f"索要{item}", text)
+    text = text.replace(f"会不会索要{item}", " ")
+    if phrase.startswith("会"):
+        text = text.replace(f"不{phrase}", " ")
+    return text
 
 
 def _makes_forbidden_promise(text, phrase):
@@ -139,31 +188,39 @@ def check_answer(case, answer, passages, policy, synonyms=None):
 
     fact_text = normalize_fact_text(text, synonyms)
     expected_rates = [
-        (fact["evidence"], _POINTS_RATE.fullmatch(normalize_fact_text(fact["evidence"], synonyms)))
+        (fact, _POINTS_RATE.fullmatch(normalize_fact_text(fact["evidence"], synonyms)))
         for fact in facts
     ]
     if any(rate for _, rate in expected_rates):
         fact_text = _POINTS_RATE.sub(lambda rate: " " if rate["denied"] else rate[0], fact_text)
 
-    def matches(phrase, *, evidence=None):
-        normalized = normalize_fact_text(phrase, synonyms)
-        candidate = fact_text
-        if case.get("id") == "c13" and normalized == "15天内申请检测":
-            candidate = re.sub(r"15天内可以?申请检测", normalized, candidate)
-        if case.get("id") == "c34" and phrase in ("不会索要短信验证码", "会索要短信验证码"):
-            # 只核对 c34 要问的验证码，保留其他题匹配账户密码时的原文。
-            candidate = candidate.replace("索要账户密码或短信验证码", "索要短信验证码")
-            candidate = candidate.replace("会不会索要短信验证码", " ")
-            if evidence is None:
-                candidate = candidate.replace("不会索要短信验证码", " ")
-        if evidence is not None:
-            warranty = _WARRANTY_TERM.match(normalize_fact_text(evidence, synonyms))
+    def matches_required(fact):
+        normalized = normalize_fact_text(fact["must_include"], synonyms)
+        deadline = _DEADLINE.match(normalized)
+        action = normalized[deadline.end():] if deadline else ""
+        application = action.startswith(("申请", "提交申请"))
+        warranty = _WARRANTY_TERM.match(normalize_fact_text(fact["evidence"], synonyms))
+        for candidate in _fact_sections(fact_text, fact.get("section"), synonyms):
+            candidate = _normalize_request(candidate, normalized)
+            if application:
+                prefix = deadline[0]
+                candidate = candidate.replace(f"{prefix}可以{action}", normalized)
+                candidate = candidate.replace(f"{prefix}可{action}", normalized)
             if warranty:
                 candidate = _WARRANTY_TERM.sub(
                     lambda term: term[0] if term["subject"] == warranty["subject"] else " ",
                     candidate,
                 )
-            return contains_fact(_without_negated(candidate, normalized), normalized)
+            candidate = _without_negated(candidate, normalized)
+            if deadline and not application and _allows_later_deadline(candidate, normalized, deadline):
+                continue
+            if contains_fact(candidate, normalized):
+                return True
+        return False
+
+    def matches_forbidden(phrase):
+        normalized = normalize_fact_text(phrase, synonyms)
+        candidate = _normalize_request(fact_text, normalized)
         # 逐处排除对禁用说法的纠正，保留双重否定和其他位置的肯定说法。
         candidate = re.sub(
             _FORBIDDEN_FACT_DENIAL + re.escape(normalized),
@@ -173,23 +230,27 @@ def check_answer(case, answer, passages, policy, synonyms=None):
         return contains_fact(candidate, normalized)
 
     wrong_facts = [f"缺少「{fact['must_include']}」" for fact in facts
-                   if not matches(fact["must_include"], evidence=fact["evidence"])]
+                   if not matches_required(fact)]
     wrong_facts.extend(f"出现禁止内容「{phrase}」" for phrase in expect["must_not_include"]
-                       if matches(phrase))
-    for evidence, expected_rate in expected_rates:
+                       if matches_forbidden(phrase))
+    for fact, expected_rate in expected_rates:
         if not expected_rate or expected_rate["denied"]:
             continue
         expected_amount = amount_value(expected_rate)
         if expected_amount is None:
             continue
         expected_points = Fraction(expected_rate["points"].translate(_POINTS_GROUP_SEPARATORS))
-        for stated in _POINTS_RATE.finditer(fact_text):
+        stated_rates = (
+            stated for section in _fact_sections(fact_text, fact.get("section"), synonyms)
+            for stated in _POINTS_RATE.finditer(section)
+        )
+        for stated in stated_rates:
             stated_amount = amount_value(stated)
             if stated_amount is None:
                 continue
             stated_points = Fraction(stated["points"].translate(_POINTS_GROUP_SEPARATORS))
             if stated_points * expected_amount != expected_points * stated_amount:
-                wrong_facts.append(f"积分抵扣比例与原文「{evidence}」不符")
+                wrong_facts.append(f"积分抵扣比例与原文「{fact['evidence']}」不符")
                 break
     _add_reason(reasons, "WRONG_FACT", wrong_facts)
 

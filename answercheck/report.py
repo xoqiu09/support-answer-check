@@ -1,6 +1,6 @@
 """Summarize checks, compare revisions, and measure label agreement."""
 
-from .checks import CITATION_NOT_RETRIEVED, REASON_LABELS, add_case_id, check_answer, index_answers
+from .checks import CITATION_NOT_RETRIEVED, REASON_LABELS, add_case_id, check_answer, index_answers, validate_data
 
 
 def build_report(bot, cases, answers, passages, policy, synonyms=None):
@@ -8,14 +8,13 @@ def build_report(bot, cases, answers, passages, policy, synonyms=None):
     answers_by_id, errors = index_answers(answers, {case["id"] for case in cases})
     if errors:
         raise ValueError("\n".join(errors))
+    if errors := validate_data(passages, cases):
+        raise ValueError("\n".join(errors))
     by_reason = dict.fromkeys(REASON_LABELS, 0)
     verdicts = []
     failures = 0
-    case_ids = set()
     for case in cases:
         case_id = case["id"]
-        if error := add_case_id(case_ids, case_id):
-            raise ValueError(error)
         reasons = check_answer(case, answers_by_id[case_id], passages, policy, synonyms)
         verdict = "fail" if reasons else "pass"
         failures += bool(reasons)
