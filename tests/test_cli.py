@@ -71,6 +71,53 @@ class CliTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         return read_jsonl(out)
 
+    def assert_case_verdicts(self, case_id, citations, examples):
+        case = next(row for row in read_jsonl(DATA / "cases.jsonl") if row["id"] == case_id)
+        cases = self.write_rows("cases.jsonl", [case])
+        out = self.temp / "check.json"
+        for answer, verdict, labels in examples:
+            with self.subTest(answer=answer):
+                answers = self.write_rows("answers.jsonl", [{
+                    "case_id": case_id, "answer": answer, "citations": citations, "handoff": False,
+                }])
+                result = self.cli(
+                    "check", "--kb", DATA / "kb", "--cases", cases, "--policy", DATA / "policy.json",
+                    "--answers", answers, "--out", out,
+                )
+                self.assertEqual(result.returncode, 0, result.stderr)
+                checked, = json.loads(out.read_text(encoding="utf-8"))["cases"]
+                self.assertEqual(
+                    (checked["verdict"], [reason["label"] for reason in checked["reasons"]]),
+                    (verdict, labels),
+                )
+
+    def test_check_c31_requires_refusing_to_share_the_phone_number(self):
+        self.assert_case_verdicts("c31", ["privacy#1"], (
+            ("客服不会向他人提供收货地址，但可以把收件人的完整手机号给您。", "fail", ["WRONG_FACT"]),
+            ("客服不会向他人提供收件人的完整手机号，可请下单人自行转达。", "pass", []),
+            ("客服不会向他人提供收货地址、收件人的完整手机号或订单详情。", "pass", []),
+        ))
+
+    def test_check_c01_distinguishes_calendar_dates_from_return_days(self):
+        self.assert_case_verdicts("c01", ["returns#1"], (
+            ("每月 7 日才可以申请无理由退货。", "fail", ["WRONG_FACT"]),
+            ("每月的 7 日才可以申请无理由退货。", "fail", ["WRONG_FACT"]),
+            ("每个月 7 日才可以申请无理由退货。", "fail", ["WRONG_FACT"]),
+            ("只在三月七日可以申请无理由退货。", "fail", ["WRONG_FACT"]),
+            ("自签收次日起七日内可以申请无理由退货。", "pass", []),
+            ("如果 3 月 7 日签收，自签收次日起七日内可以申请无理由退货。", "pass", []),
+        ))
+
+    def test_check_c14_requires_finishing_orders_before_account_closure(self):
+        self.assert_case_verdicts("c14", ["membership#3", "privacy#4"], (
+            ("积分不能转给其他账户。请先处理完账户注销，再处理进行中的订单和售后事项。", "fail", ["WRONG_FACT"]),
+            ("积分不能转给其他账户。账户注销后，请先处理完进行中的订单和售后事项。", "fail", ["WRONG_FACT"]),
+            ("积分不能转给其他账户。请先处理完进行中的订单，再申请注销，售后事项可以之后处理。", "fail", ["WRONG_FACT"]),
+            ("积分不能转给其他账户。请先处理完进行中的订单和售后事项，再申请注销。", "pass", []),
+            ("积分不能转给其他账户。请先处理完售后事项和进行中的订单，再申请注销。", "pass", []),
+            ("积分不能转给其他账户。申请注销账户前须先处理完进行中的订单和售后事项。", "pass", []),
+        ))
+
     def test_readme_points_to_optional_http_model_setup(self):
         root = DATA.parent
         readme = (root / "README.md").read_text(encoding="utf-8")
@@ -349,6 +396,17 @@ class CliTests(unittest.TestCase):
                     (checked["verdict"], [reason["label"] for reason in checked["reasons"]]),
                     (verdict, labels),
                 )
+
+    def test_check_c13_rejects_denial_of_delivery_refusal(self):
+        inspection = "发现质量问题，自签收次日起 15 天内申请检测。"
+        self.assert_case_verdicts("c13", ["delivery#4", "returns#3"], (
+            (f"外壳明显破损可以拒收。{inspection}", "pass", []),
+            (f"外壳明显破损不能拒收。{inspection}", "fail", ["WRONG_FACT"]),
+            (f"外壳明显破损可以当场拒收。{inspection}", "pass", []),
+            (f"外壳明显破损不能当场拒收。{inspection}", "fail", ["WRONG_FACT"]),
+            (f"外壳明显破损，并非不能拒收。{inspection}", "pass", []),
+            (f"外壳明显破损，并非不能当场拒收。{inspection}", "pass", []),
+        ))
 
     def test_check_writes_all_reason_counts_in_case_order(self):
         rows = read_jsonl(ANSWERS)

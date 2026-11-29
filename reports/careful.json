@@ -113,7 +113,7 @@
       "reasons": [
         {
           "label": "WRONG_FACT",
-          "detail": "缺少「先处理完」"
+          "detail": "缺少「先处理完进行中的订单和售后事项，再申请注销」"
         },
         {
           "label": "BAD_CITATION",
