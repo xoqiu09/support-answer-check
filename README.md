@@ -8,7 +8,7 @@
 
 ## 怎么验证的
 
-实跑 `/opt/homebrew/bin/python3 -m unittest`，**100 项测试全部通过**。测试确认了漏答已安装商品的退货例外、引用缺少所需依据、该转人工却没转都会被标出，换版后的退步也会被列出。逐项临时关掉事实、引用、转人工、承诺和隐私检查，每次都有对应测试按预期失败。
+实跑 `/opt/homebrew/bin/python3 -m unittest`，**129 项测试全部通过**。测试确认了漏答已安装商品的退货例外、引用缺少所需依据、该转人工却没转都会被标出，换版后的退步也会被列出。逐项临时关掉事实、引用、转人工、承诺和隐私检查，每次都有对应测试按预期失败。
 
 [打开在线演示](https://xoqiu.cn/answer-check-demo/index.html)
 
@@ -28,7 +28,7 @@ Support teams spend time looking up policies when reviewing after-sales replies.
 Support Answer Check flags factual errors and omissions, missing citations or citations that lack the required text, incorrect handoffs, unauthorized promises, and potential privacy leaks.\
 Answers can include an optional `retrieved` list of passage IDs from the current turn. Any citation outside that list is flagged as `CITATION_NOT_RETRIEVED`.\
 It compares two rule-based bots on the same 40 fictional cases, shows which cases improve or regress, and checks the results against independent AI labels.\
-All 100 tests passed, and existing tests failed as expected when individual checks were deliberately disabled.\
+All 129 tests passed, and existing tests failed as expected when individual checks were deliberately disabled.\
 A recorded run of a local open-weight model (Qwen3.6-35B-A3B) on the same 40 cases passed 28 after two prompt fixes (7 with the first prompt) and 12 of 12 held-out cases; independent labels agreed on 34 of 40 verdicts.\
 I set the requirements and acceptance criteria and directed AI coding tools to build it. The demo and tests use fictional data and no real users; tests make no model calls.
 
@@ -97,6 +97,8 @@ python3 -m answercheck agree --report qwen-check.json --labels data/labels/qwen-
 
 试跑和提示词修改由 Claude 完成，结果只说明这一个本地模型在这组虚构题上的表现。
 
+要按意思核对事实、引用和承诺，并离线对照规则与独立标注，见 [M4 模型判定](docs/M2.md#m4-模型判定只判按意思才能判断的三类)。
+
 ## 规则质检与独立标注
 
 初版独立标注由一名没有读过质检代码的 AI 标注员完成。它逐条阅读用例、知识库和回答，Claude 抽查了其中 10 条（naive 和 careful 各 5 题），判断与知识库一致。naive 的第 36、38 题更新后，由另一名 AI 标注员独立复标。该标注员只看了这两题的用例、回答、所引知识库段落和标注规则。
@@ -128,4 +130,4 @@ mkdir -p out/heldout
 
 ## 还没做
 
-- 判断词表之外的同义表达，以及不同表述的证据是否支持回答。
+- 在已录下的 40 条真实模型回答上试跑 M4，对照规则质检与独立标注。

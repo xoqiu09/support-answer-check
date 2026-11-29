@@ -1,15 +1,17 @@
-"""Command-line interface for the five answercheck operations."""
+"""Command-line interface for answercheck."""
 
 import argparse
 import json
+import re
 import sys
 from pathlib import Path
 
 from .bots import run_bot
 from .checks import validate_data
+from .judge import HttpJudge, ReplayJudge
 from .kb import load_kb, load_synonyms
 from .models import HttpChatModel, Model, ReplayModel
-from .report import agreement, build_report, compare_reports
+from .report import agreement, build_judged_report, build_report, compare_reports, index_report_answers
 
 
 def _read_json(path):
@@ -33,6 +35,11 @@ def _write_json(value, path):
         print(text, end="")
     else:
         path.write_text(text, encoding="utf-8")
+
+
+def _write_jsonl(rows, path):
+    text = "".join(json.dumps(row, ensure_ascii=False) + "\n" for row in rows)
+    path.write_text(text, encoding="utf-8")
 
 
 def _validate(args):
@@ -64,6 +71,52 @@ def _check(args):
     return 0
 
 
+def _same_path(left, right):
+    try:
+        return left.samefile(right)
+    except FileNotFoundError:
+        return left.resolve() == right.resolve()
+
+
+def _judge(args):
+    inputs = (args.cases, args.policy, args.answers, args.replay)
+    if any(_same_path(output, source)
+           for output in (args.out, args.record) if output is not None
+           for source in inputs if source is not None):
+        raise ValueError("输出文件与输入文件指向同一个位置")
+    if args.record is not None and _same_path(args.out, args.record):
+        raise ValueError("--out 与 --record 指向同一个文件")
+
+    passages = load_kb(args.kb)
+    cases = _read_jsonl(args.cases)
+    answers = _read_jsonl(args.answers)
+    policy = _read_json(args.policy)
+    synonyms = load_synonyms(args.kb)
+    try:
+        if any(not isinstance(case["id"], str) for case in cases):
+            raise ValueError("用例编号必须是字符串")
+        answers_by_id = index_report_answers(cases, answers, passages)
+        for case in cases:
+            case_id = case["id"]
+            if case_id not in answers_by_id:
+                raise ValueError(f"用例 {case_id} 缺少回答")
+            citations = answers_by_id[case_id]["citations"]
+            if not isinstance(citations, list) or not all(isinstance(item, str) for item in citations):
+                raise ValueError(f"用例 {case_id} 的 citations 必须是字符串列表")
+
+        adapter = HttpJudge() if args.http else ReplayJudge(args.replay)
+        judgements = [adapter.judge(case, answers_by_id[case["id"]], passages) for case in cases]
+        bot = args.answers.name.removesuffix(".jsonl")
+        report = build_judged_report(bot, cases, answers, passages, policy, synonyms, judgements)
+    except (AttributeError, TypeError, re.error):
+        raise ValueError("用例、回答或规则文件的格式无效") from None
+
+    _write_json(report, args.out)
+    if args.record is not None:
+        _write_jsonl(judgements, args.record)
+    return 0
+
+
 def _agree(args):
     _write_json(agreement(_read_json(args.report), _read_jsonl(args.labels)), args.out)
     return 0
@@ -92,14 +145,20 @@ def _run_bot(args):
         answers = run_bot(args.bot, cases, passages)
     else:
         answers = (model.answer(case, passages) for case in cases)
-    text = "".join(json.dumps(answer, ensure_ascii=False) + "\n" for answer in answers)
-    args.out.write_text(text, encoding="utf-8")
+    _write_jsonl(answers, args.out)
     return 0
 
 
 def _add_case_inputs(command):
     command.add_argument("--kb", required=True, type=Path)
     command.add_argument("--cases", required=True, type=Path)
+
+
+def _add_report_inputs(command):
+    _add_case_inputs(command)
+    command.add_argument("--policy", required=True, type=Path)
+    command.add_argument("--answers", required=True, type=Path)
+    command.add_argument("--out", required=True, type=Path)
 
 
 def main(argv=None):
@@ -112,11 +171,16 @@ def main(argv=None):
     validate.set_defaults(run=_validate)
 
     check = commands.add_parser("check", help="按规则检查回答")
-    _add_case_inputs(check)
-    check.add_argument("--policy", required=True, type=Path)
-    check.add_argument("--answers", required=True, type=Path)
-    check.add_argument("--out", required=True, type=Path)
+    _add_report_inputs(check)
     check.set_defaults(run=_check)
+
+    judge = commands.add_parser("judge", help="按回答含义判定或离线回放判定")
+    _add_report_inputs(judge)
+    judge_source = judge.add_mutually_exclusive_group(required=True)
+    judge_source.add_argument("--http", action="store_true")
+    judge_source.add_argument("--replay", type=Path)
+    judge.add_argument("--record", type=Path)
+    judge.set_defaults(run=_judge)
 
     agree = commands.add_parser("agree", help="比较质检和独立标注")
     agree.add_argument("--report", required=True, type=Path)

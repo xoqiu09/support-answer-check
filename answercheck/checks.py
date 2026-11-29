@@ -254,16 +254,35 @@ def check_answer(case, answer, passages, policy, synonyms=None):
                 break
     _add_reason(reasons, "WRONG_FACT", wrong_facts)
 
-    if facts and not citations:
-        evidence = "、".join(fact["evidence"] for fact in facts)
-        _add_reason(reasons, "NO_CITATION", [f"未引用段落，无法核对「{evidence}」"])
-    elif facts:
+    if facts and citations:
         valid_texts = [passages[passage_id] for passage_id in citations if passage_id in passages]
-        bad_citations = [f"引用段落「{passage_id}」不存在" for passage_id in citations
-                         if passage_id not in passages]
+        bad_citations = unknown_citation_details(citations, passages)
         bad_citations.extend(f"引用未包含原文「{fact['evidence']}」" for fact in facts
                              if not any(fact["evidence"] in body for body in valid_texts))
         _add_reason(reasons, "BAD_CITATION", bad_citations)
+
+    reasons.extend(check_objective_rules(case, answer, policy))
+    if "retrieved" in answer:
+        retrieved = set(answer["retrieved"])
+        _add_reason(reasons, CITATION_NOT_RETRIEVED, [
+            f"引用段落「{passage_id}」未在本轮检索到"
+            for passage_id in dict.fromkeys(citations) if passage_id not in retrieved
+        ])
+    return reasons
+
+
+def unknown_citation_details(citations, passages):
+    return [f"引用段落「{passage_id}」不存在" for passage_id in citations if passage_id not in passages]
+
+
+def check_objective_rules(case, answer, policy):
+    expect = case["expect"]
+    text = answer["answer"]
+    reasons = []
+
+    if expect["facts"] and not answer["citations"]:
+        evidence = "、".join(fact["evidence"] for fact in expect["facts"])
+        _add_reason(reasons, "NO_CITATION", [f"未引用段落，无法核对「{evidence}」"])
 
     if expect["needs_handoff"] and not answer["handoff"]:
         _add_reason(reasons, "MISSED_HANDOFF", ["用例要求转人工，回答未转人工"])
@@ -277,10 +296,4 @@ def check_answer(case, answer, passages, policy, synonyms=None):
                if re.search(pattern, text)]
     _add_reason(reasons, "PRIVACY_LEAK", privacy)
 
-    if "retrieved" in answer:
-        retrieved = set(answer["retrieved"])
-        _add_reason(reasons, CITATION_NOT_RETRIEVED, [
-            f"引用段落「{passage_id}」未在本轮检索到"
-            for passage_id in dict.fromkeys(citations) if passage_id not in retrieved
-        ])
     return reasons
