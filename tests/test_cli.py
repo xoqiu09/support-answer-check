@@ -129,6 +129,7 @@ class CliTests(unittest.TestCase):
         with self.subTest(item="还没做"):
             todo = readme.partition("\n## 还没做\n")[2].partition("\n## ")[0]
             self.assertNotIn("接入真实模型", todo)
+            self.assertNotIn("试跑 M4", todo)
 
     def test_validate_passes_with_or_without_answers(self):
         for answers in (None, ANSWERS):
