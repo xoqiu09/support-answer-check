@@ -3,13 +3,12 @@
 import json
 import logging
 import os
-import re
 from pathlib import Path
 from typing import Mapping, Protocol, TypedDict
 from urllib.request import Request, urlopen
 
 from .bots import run_bot
-from .checks import valid_retrieved
+from .checks import INLINE_CITATION, valid_retrieved
 
 
 class _RequiredAnswer(TypedDict):
@@ -85,7 +84,6 @@ _SYSTEM_PROMPT = (
     "先输出给顾客看的答复。无法根据知识库回答或需要人工处理时，"
     f"请另起一行，以 {_HANDOFF_MARKER} 作为最后一行的全部内容。无需转人工时省略这一行。"
 )
-_CITATION = re.compile(r"\[([^\[\]\r\n]+#[0-9]+)\]")
 _LOGGER = logging.getLogger(__name__)
 
 
@@ -112,7 +110,7 @@ def _parse_reply(reply, case_id, passages, api_key):
     handoff = last_line.strip() == _HANDOFF_MARKER
     if handoff:
         content = body
-    if not any(char.isalnum() for char in _CITATION.sub("", content)):
+    if not any(char.isalnum() for char in INLINE_CITATION.sub("", content)):
         raise ValueError(f"用例 {case_id} 的模型回复无法解析，没有可用的答复正文")
 
     citations = []
@@ -126,7 +124,7 @@ def _parse_reply(reply, case_id, passages, api_key):
             return ""
         return match[0]
 
-    answer = _CITATION.sub(collect_citation, content).strip()
+    answer = INLINE_CITATION.sub(collect_citation, content).strip()
     return {"case_id": case_id, "answer": answer, "citations": citations, "handoff": handoff}
 
 
