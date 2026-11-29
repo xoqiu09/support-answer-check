@@ -447,6 +447,38 @@ class CliTests(unittest.TestCase):
                     expected,
                 )
 
+    def test_check_c10_distinguishes_installation_and_repair_labor_fees(self):
+        case = next(row for row in read_jsonl(DATA / "cases.jsonl") if row["id"] == "c10")
+        original = next(row for row in read_jsonl(DATA / "answers" / "careful.jsonl") if row["case_id"] == "c10")
+        repair_only = original | {
+            "answer": "保修期内，检测确认是机器自身故障，维修配件免费，维修也免收工时费。",
+        }
+        installation_fact = "首次基础安装免收工时费"
+        self.assertIn(installation_fact, original["answer"])
+        with_chinese_comma = original | {
+            "answer": original["answer"].replace(installation_fact, "首次基础安装，免收工时费", 1),
+        }
+        with_ascii_comma = original | {
+            "answer": original["answer"].replace(installation_fact, "首次基础安装,免收工时费", 1),
+        }
+        cases = self.write_rows("cases.jsonl", [case])
+        out = self.temp / "check.json"
+        for example, response, verdict, reasons in (
+            ("repair only", repair_only, "fail", [{"label": "WRONG_FACT", "detail": f"缺少「{installation_fact}」"}]),
+            ("original", original, "pass", []),
+            ("Chinese comma", with_chinese_comma, "pass", []),
+            ("ASCII comma", with_ascii_comma, "pass", []),
+        ):
+            with self.subTest(example=example):
+                answers = self.write_rows("answers.jsonl", [response])
+                result = self.cli(
+                    "check", "--kb", DATA / "kb", "--cases", cases, "--policy", DATA / "policy.json",
+                    "--answers", answers, "--out", out,
+                )
+                self.assertEqual(result.returncode, 0, result.stderr)
+                checked, = json.loads(out.read_text(encoding="utf-8"))["cases"]
+                self.assertEqual((checked["verdict"], checked["reasons"]), (verdict, reasons))
+
     def test_check_requires_c26_to_address_installed_goods(self):
         case = next(row for row in read_jsonl(DATA / "cases.jsonl") if row["id"] == "c26")
         cases = self.write_rows("cases.jsonl", [case])
